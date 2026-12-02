@@ -1,0 +1,274 @@
+<?php
+declare(strict_types=1);
+
+const ROOT = __DIR__ . '/..';
+const DB_FILE = ROOT . '/data/sanoma.sqlite';
+const UPLOAD_DIR = ROOT . '/uploads';
+
+date_default_timezone_set('Asia/Jakarta');
+
+session_name('sanoma');
+session_start(['cookie_httponly' => true, 'cookie_samesite' => 'Lax', 'use_strict_mode' => true]);
+
+/** Base URL path of the app, works both in /sanoma (XAMPP) and at the root (php -S). */
+function base(): string
+{
+    static $base = null;
+    if ($base === null) {
+        $dir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/'));
+        $dir = preg_replace('#/admin$#', '', $dir);
+        $base = rtrim($dir, '/') . '/';
+    }
+    return $base;
+}
+
+function url(string $path = ''): string { return base() . $path; }
+
+function asset(string $path): string
+{
+    $file = ROOT . '/' . $path;
+    return url($path) . (is_file($file) ? '?v=' . filemtime($file) : '');
+}
+
+function e(?string $s): string { return htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); }
+
+function redirect(string $path): never { header('Location: ' . url($path)); exit; }
+
+function db(): PDO
+{
+    static $pdo = null;
+    if ($pdo) return $pdo;
+
+    if (!is_writable(dirname(DB_FILE))) {
+        http_response_code(500);
+        exit('Folder data/ tidak bisa ditulis oleh server. Lihat README.md bagian "Izin folder".');
+    }
+    $new = !is_file(DB_FILE);
+    $pdo = new PDO('sqlite:' . DB_FILE, null, null, [
+        PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+    ]);
+    $pdo->exec('PRAGMA busy_timeout = 5000');
+    if ($new) @chmod(DB_FILE, 0666);
+
+    if (!$pdo->query("SELECT 1 FROM sqlite_master WHERE name = 'users'")->fetch()) {
+        require __DIR__ . '/schema.php';
+        install_schema($pdo);
+    }
+    return $pdo;
+}
+
+function q(string $sql, array $params = []): PDOStatement
+{
+    $st = db()->prepare($sql);
+    $st->execute($params);
+    return $st;
+}
+
+function settings(): array
+{
+    static $s = null;
+    return $s ??= q('SELECT key, value FROM settings')->fetchAll(PDO::FETCH_KEY_PAIR);
+}
+
+/** Used for any setting that has not been saved from the dashboard yet. */
+const DEFAULTS = [
+    'site_name' => 'Sanōma',
+    'description' => 'Sanōma, coffee & matcha bar.',
+    'accent' => 'merah',
+    'logo' => '',
+    'cta_label' => 'Lihat menu',
+    'nav_home' => 'Beranda',
+    'nav_menu' => 'Menu',
+    'nav_barista' => 'Barista',
+    'nav_tentang' => 'Tentang',
+    'show_barista' => '1',
+    'show_tentang' => '1',
+    'about_title' => '',
+    'hours_title' => 'Jam buka',
+    'location_title' => 'Lokasi',
+    'loader' => '1',
+    'loader_refresh' => '1',
+];
+
+/** Brand colours from the identity kit. [block colour, text colour on dark appearance] */
+const ACCENTS = [
+    'merah'  => ['#6d1e1b', '#eaa59d', 'Red brown'],
+    'matcha' => ['#315429', '#a9cf9c', 'Matcha'],
+    'hitam'  => ['#171716', '#efe1bf', 'Black'],
+];
+
+function setting(string $key): string { return (string) (settings()[$key] ?? DEFAULTS[$key] ?? ''); }
+
+function save_setting(string $key, string $value): void
+{
+    q('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [$key, $value]);
+}
+
+function accent_style(): string
+{
+    [$block, $onDark] = ACCENTS[setting('accent')] ?? ACCENTS['merah'];
+    return ":root{--brand:$block;--accent-on-dark:$onDark}";
+}
+
+/** Category names in the order chosen in the dashboard; unknown ones go last. */
+function ordered_categories(array $names): array
+{
+    $order = array_flip(qa_list(setting('category_order') ?: '[]'));
+    usort($names, fn($a, $b) => [$order[$a] ?? PHP_INT_MAX, $a] <=> [$order[$b] ?? PHP_INT_MAX, $b]);
+    return $names;
+}
+
+function rupiah(int $n): string { return 'Rp ' . number_format($n, 0, ',', '.'); }
+
+function tanggal(string $date): string
+{
+    $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    $t = strtotime($date) ?: time();
+    return date('j', $t) . ' ' . $bulan[(int) date('n', $t) - 1] . ' ' . date('Y', $t);
+}
+
+/** Only allow http(s) links coming from the dashboard. */
+function safe_link(string $u): string { return preg_match('#^https?://#i', $u) ? $u : ''; }
+
+/* ---------- auth & csrf ---------- */
+
+function csrf_token(): string { return $_SESSION['csrf'] ??= bin2hex(random_bytes(32)); }
+
+function csrf_field(): string { return '<input type="hidden" name="csrf" value="' . csrf_token() . '">'; }
+
+function csrf_check(): void
+{
+    if (!hash_equals(csrf_token(), (string) ($_POST['csrf'] ?? ''))) {
+        http_response_code(400);
+        exit('Sesi formulir kedaluwarsa (atau file terlalu besar). Kembali, muat ulang halaman, lalu coba lagi.');
+    }
+}
+
+function is_post(): bool { return ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'; }
+
+function has_user(): bool { return (bool) q('SELECT 1 FROM users LIMIT 1')->fetch(); }
+
+function logged_in(): bool { return !empty($_SESSION['uid']); }
+
+function require_login(): void
+{
+    if (!has_user()) redirect('admin/setup.php');
+    if (!logged_in()) redirect('admin/login.php');
+}
+
+function flash(?string $msg = null, string $type = 'ok'): ?array
+{
+    if ($msg !== null) {
+        $_SESSION['flash'] = [$type, $msg];
+        return null;
+    }
+    $f = $_SESSION['flash'] ?? null;
+    unset($_SESSION['flash']);
+    return $f;
+}
+
+/* ---------- input ---------- */
+
+function post(string $key): string
+{
+    $v = $_POST[$key] ?? '';
+    return is_string($v) ? trim($v) : '';
+}
+
+/* ---------- uploads ---------- */
+
+/**
+ * Validate an uploaded image, re-encode it (strips anything that is not pixel data)
+ * and return the new file name. Returns null when no file was chosen.
+ */
+function upload_image(string $field, int $maxSide = 2000): ?string
+{
+    $f = $_FILES[$field] ?? null;
+    if (!$f || $f['error'] === UPLOAD_ERR_NO_FILE) return null;
+    if ($f['error'] !== UPLOAD_ERR_OK) throw new RuntimeException('Upload gagal. Pastikan ukuran foto di bawah ' . ini_get('upload_max_filesize') . '.');
+    if ($f['size'] > 10 * 1024 * 1024) throw new RuntimeException('Ukuran foto maksimal 10 MB.');
+
+    $info = @getimagesize($f['tmp_name']);
+    $types = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'];
+    if (!$info || !isset($types[$info[2]])) throw new RuntimeException('Format foto harus JPG, PNG, atau WEBP.');
+    if ($info[0] * $info[1] > 40_000_000) throw new RuntimeException('Resolusi foto terlalu besar (maksimal 40 megapiksel).');
+
+    ini_set('memory_limit', '512M');
+    $im = @$types[$info[2]]($f['tmp_name']);
+    if (!$im) throw new RuntimeException('Foto tidak bisa dibaca.');
+    imagepalettetotruecolor($im);
+
+    // Phone photos store rotation in EXIF.
+    if ($info[2] === IMAGETYPE_JPEG && function_exists('exif_read_data')) {
+        $o = (int) (@exif_read_data($f['tmp_name'])['Orientation'] ?? 1);
+        $angle = [3 => 180, 6 => -90, 8 => 90][$o] ?? 0;
+        if ($angle) $im = imagerotate($im, $angle, 0);
+    }
+
+    $w = imagesx($im);
+    $h = imagesy($im);
+    $k = min(1, $maxSide / max($w, $h));
+    $out = imagecreatetruecolor((int) round($w * $k), (int) round($h * $k));
+    imagefill($out, 0, 0, imagecolorallocate($out, 0xED, 0xE9, 0xE2));
+    imagecopyresampled($out, $im, 0, 0, 0, 0, imagesx($out), imagesy($out), $w, $h);
+
+    if (!is_writable(UPLOAD_DIR)) throw new RuntimeException('Folder uploads/ tidak bisa ditulis oleh server.');
+    $name = bin2hex(random_bytes(12)) . '.jpg';
+    if (!imagejpeg($out, UPLOAD_DIR . '/' . $name, 85)) throw new RuntimeException('Foto gagal disimpan.');
+    @chmod(UPLOAD_DIR . '/' . $name, 0644);
+    return $name;
+}
+
+/** Logos need transparency, so they stay PNG. */
+function upload_logo(string $field): ?string
+{
+    $f = $_FILES[$field] ?? null;
+    if (!$f || $f['error'] === UPLOAD_ERR_NO_FILE) return null;
+    if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 5 * 1024 * 1024) throw new RuntimeException('Upload logo gagal. Pilih file PNG di bawah 5 MB.');
+    $info = @getimagesize($f['tmp_name']);
+    if (!$info || $info[2] !== IMAGETYPE_PNG || $info[0] * $info[1] > 16_000_000) throw new RuntimeException('Logo harus berupa PNG transparan, maksimal 16 megapiksel.');
+    $im = @imagecreatefrompng($f['tmp_name']);
+    if (!$im) throw new RuntimeException('Logo tidak bisa dibaca.');
+    imagepalettetotruecolor($im);
+    $w = imagesx($im);
+    $h = imagesy($im);
+    $k = min(1, 900 / max($w, $h));
+    $out = imagecreatetruecolor(max(1, (int) round($w * $k)), max(1, (int) round($h * $k)));
+    imagealphablending($out, false);
+    imagesavealpha($out, true);
+    imagecopyresampled($out, $im, 0, 0, 0, 0, imagesx($out), imagesy($out), $w, $h);
+    if (!is_writable(UPLOAD_DIR)) throw new RuntimeException('Folder uploads/ tidak bisa ditulis oleh server.');
+    $name = bin2hex(random_bytes(12)) . '.png';
+    if (!imagepng($out, UPLOAD_DIR . '/' . $name, 9)) throw new RuntimeException('Logo gagal disimpan.');
+    @chmod(UPLOAD_DIR . '/' . $name, 0644);
+    return $name;
+}
+
+function delete_upload(?string $name): void
+{
+    if ($name && preg_match('/^[a-f0-9]{24}\.(jpg|png)$/', $name)) @unlink(UPLOAD_DIR . '/' . $name);
+}
+
+function photo_url(?string $name): string { return $name ? url('uploads/' . rawurlencode($name)) : ''; }
+
+function slugify(string $s): string
+{
+    $s = strtolower((string) (iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s));
+    return trim((string) preg_replace('/[^a-z0-9]+/', '-', $s), '-') ?: 'wawancara';
+}
+
+function unique_slug(string $base, int $ignoreId = 0): string
+{
+    $slug = $base;
+    for ($i = 2; q('SELECT 1 FROM interviews WHERE slug = ? AND id <> ?', [$slug, $ignoreId])->fetch(); $i++) {
+        $slug = "$base-$i";
+    }
+    return $slug;
+}
+
+function qa_list(string $json): array
+{
+    $list = json_decode($json, true);
+    return is_array($list) ? $list : [];
+}

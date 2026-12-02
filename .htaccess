@@ -1,0 +1,3 @@
+Options -Indexes
+# Keep the git folder and ignore file private
+RedirectMatch 404 /\.git

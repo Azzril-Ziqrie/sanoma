@@ -1,0 +1,5 @@
+# Local data: database (admin account, menu) and uploaded photos
+data/*
+!data/.htaccess
+uploads/*
+!uploads/.htaccess
