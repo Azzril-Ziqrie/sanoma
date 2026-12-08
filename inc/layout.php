@@ -34,7 +34,7 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
 {
     $site = setting('site_name');
     $maps = safe_link(setting('maps_url'));
-    $loader = setting('loader') === '1';
+    $loader = setting('loader') === '1' && $active !== 'menu'; // a QR scan lands straight on the menu
     $pages = public_pages();
     ?>
 <!doctype html>
@@ -70,7 +70,7 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="side">
-    <a class="logo" href="<?= url() ?>"><?= logo_mark() ?></a>
+    <a class="logo" href="<?= url() ?>"><?php if ($theme === 'photo'): // home uses the wordmark ?><span class="mark mark-wordmark" role="img" aria-label="<?= e($site) ?>"></span><?php else: ?><?= logo_mark() ?><?php endif ?></a>
 
     <nav class="nav" aria-label="Main">
         <?php foreach ($pages as $key => $href): ?>

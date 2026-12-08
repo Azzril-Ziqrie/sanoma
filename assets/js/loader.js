@@ -56,7 +56,7 @@
         stage.style.transform = `translate(${dx}px, ${dy}px) scale(${to.height / from.height})`;
         stage.style.color = getComputedStyle(home).color;
         // An uploaded picture or logo has a different shape, so fade into the header logo.
-        if (logo.tagName === 'IMG' || stage.querySelector('img')) stage.style.opacity = 0;
+        if (logo.tagName === 'IMG' || logo.classList.contains('mark-wordmark') || stage.querySelector('img')) stage.style.opacity = 0;
     };
 
     // Leave after the lap is done and the page is ready (never longer than 5 s). A tap, click or key press skips.

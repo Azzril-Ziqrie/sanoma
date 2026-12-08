@@ -11,7 +11,7 @@ Dashboard: `/admin/`. The first visit asks you to create the admin account (loca
 
 ## Pages
 
-Home (photo slideshow), About, Menu, Booking, Store, Press, Journal, Events. `links.php` is the link-in-bio page.
+Home (photo slideshow), About, Menu (menu book; QR code under Dashboard → QR code), Booking, Store, Press, Journal, Events. `links.php` is the link-in-bio page.
 Booking requests are saved to the dashboard; no message is sent automatically.
 The Store takes orders through WhatsApp (set the number under Settings); there is no online payment.
 

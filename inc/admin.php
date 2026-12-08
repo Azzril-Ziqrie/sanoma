@@ -3,7 +3,7 @@ declare(strict_types=1);
 
 function admin_start(string $title, string $active = '', bool $bare = false): void
 {
-    $nav = ['index' => 'Overview', 'content.php?type=slides' => 'Slides', 'menu' => 'Menu', 'bookings' => 'Bookings', 'content.php?type=products' => 'Store', 'content.php?type=press' => 'Press', 'blog' => 'Journal', 'content.php?type=events' => 'Events', 'links' => 'Bio links', 'pengaturan' => 'Settings'];
+    $nav = ['index' => 'Overview', 'content.php?type=slides' => 'Slides', 'menu' => 'Menu', 'qr' => 'QR code', 'bookings' => 'Bookings', 'content.php?type=products' => 'Store', 'content.php?type=press' => 'Press', 'blog' => 'Journal', 'content.php?type=events' => 'Events', 'links' => 'Bio links', 'pengaturan' => 'Settings'];
     $flash = flash();
     header('Cache-Control: no-store');
     header('X-Frame-Options: DENY');

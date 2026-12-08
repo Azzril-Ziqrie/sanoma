@@ -119,3 +119,12 @@ dialog form { display: flex; justify-content: flex-end; gap: .625rem; margin-top
     .btn, input:not([type="checkbox"], [type="radio"]) { min-height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* ---------- QR code ---------- */
+.qr-card { max-width: 20rem; margin: 1rem 0; padding: 1.25rem; text-align: center; background: #fff; color: #171716; border-radius: 12px; }
+.qr-card canvas { display: block; width: 100%; height: auto; }
+@media print {
+    body:has(.qr-card) * { visibility: hidden; }
+    .qr-card, .qr-card * { visibility: visible; }
+    .qr-card { position: absolute; top: 0; left: 0; right: 0; margin: 0 auto; max-width: 9cm; }
+}
