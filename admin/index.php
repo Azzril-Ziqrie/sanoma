@@ -10,12 +10,12 @@ admin_start('Ringkasan', 'index');
 <div class="stats">
     <a href="<?= url('admin/menu.php') ?>"><strong><?= $count('SELECT COUNT(*) FROM menu_items') ?></strong>Menu</a>
     <a href="<?= url('admin/menu.php') ?>"><strong><?= $count('SELECT COUNT(*) FROM menu_items WHERE available = 0') ?></strong>Menu habis</a>
-    <a href="<?= url('admin/wawancara.php') ?>"><strong><?= $count('SELECT COUNT(*) FROM interviews WHERE published = 1') ?></strong>Wawancara terbit</a>
-    <a href="<?= url('admin/wawancara.php') ?>"><strong><?= $count('SELECT COUNT(*) FROM interviews WHERE published = 0') ?></strong>Draf</a>
+    <a href="<?= url('admin/blog.php') ?>"><strong><?= $count('SELECT COUNT(*) FROM posts WHERE published = 1') ?></strong>Blog terbit</a>
+    <a href="<?= url('admin/blog.php') ?>"><strong><?= $count('SELECT COUNT(*) FROM posts WHERE published = 0') ?></strong>Draf blog</a>
 </div>
 <p class="actions">
     <a class="btn" href="<?= url('admin/menu.php?edit=new') ?>">Tambah menu</a>
-    <a class="btn" href="<?= url('admin/wawancara.php?edit=new') ?>">Tulis wawancara</a>
+    <a class="btn" href="<?= url('admin/blog.php?edit=new') ?>">Tulis blog</a>
     <a class="btn plain" href="<?= url('admin/pengaturan.php') ?>">Ubah info toko</a>
 </p>
 <?php admin_end();

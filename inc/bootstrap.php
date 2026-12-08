@@ -52,8 +52,15 @@ function db(): PDO
     if ($new) @chmod(DB_FILE, 0666);
 
     if (!$pdo->query("SELECT 1 FROM sqlite_master WHERE name = 'users'")->fetch()) {
-        require __DIR__ . '/schema.php';
+        require_once __DIR__ . '/schema.php';
         install_schema($pdo);
+    } elseif ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 2) {
+        require_once __DIR__ . '/schema.php';
+        migrate_to_blog($pdo);
+    }
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 3) {
+        require_once __DIR__ . '/schema.php';
+        add_links($pdo);
     }
     return $pdo;
 }
@@ -80,14 +87,17 @@ const DEFAULTS = [
     'cta_label' => 'Lihat menu',
     'nav_home' => 'Beranda',
     'nav_menu' => 'Menu',
-    'nav_barista' => 'Barista',
+    'nav_blog' => 'Blogs',
     'nav_tentang' => 'Tentang',
-    'show_barista' => '1',
+    'show_blog' => '1',
     'show_tentang' => '1',
     'about_title' => '',
     'hours_title' => 'Jam buka',
     'location_title' => 'Lokasi',
     'loader' => '1',
+    'loader_image' => '',
+    'links_title' => 'Mampir, yuk.',
+    'links_photo' => '',
     'loader_refresh' => '1',
 ];
 
@@ -130,6 +140,32 @@ function tanggal(string $date): string
 
 /** Only allow http(s) links coming from the dashboard. */
 function safe_link(string $u): string { return preg_match('#^https?://#i', $u) ? $u : ''; }
+
+/**
+ * Turns what was typed for a link into a safe address, or '' if it is not allowed.
+ * Accepts http(s), mailto, tel, a page of this site (menu.php) and a bare domain.
+ */
+function link_address(string $u): string
+{
+    $u = trim($u);
+    if ($u === '' || preg_match('/[\s<>"]/', $u)) return '';
+    if (preg_match('#^(https?://[^/]|mailto:.|tel:.)#i', $u)) return $u;
+    if (preg_match('#^[a-z0-9_-]+\.php([?\#].*)?$#i', $u)) return $u;
+    if (preg_match('#^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}([/?\#].*)?$#i', $u)) return "https://$u";
+    return '';
+}
+
+/** Lines of "Label | address". Returns null when a line is not in that form. */
+function sub_links(string $text): ?array
+{
+    $list = [];
+    foreach (preg_split('/\R/', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $line) {
+        [$label, $address] = array_map('trim', explode('|', $line, 2) + [1 => '']);
+        if ($label === '' || link_address($address) === '') return null;
+        $list[] = [$label, link_address($address)];
+    }
+    return $list;
+}
 
 /* ---------- auth & csrf ---------- */
 
@@ -255,16 +291,30 @@ function photo_url(?string $name): string { return $name ? url('uploads/' . rawu
 function slugify(string $s): string
 {
     $s = strtolower((string) (iconv('UTF-8', 'ASCII//TRANSLIT//IGNORE', $s) ?: $s));
-    return trim((string) preg_replace('/[^a-z0-9]+/', '-', $s), '-') ?: 'wawancara';
+    return trim((string) preg_replace('/[^a-z0-9]+/', '-', $s), '-') ?: 'blog';
 }
 
 function unique_slug(string $base, int $ignoreId = 0): string
 {
     $slug = $base;
-    for ($i = 2; q('SELECT 1 FROM interviews WHERE slug = ? AND id <> ?', [$slug, $ignoreId])->fetch(); $i++) {
+    for ($i = 2; q('SELECT 1 FROM posts WHERE slug = ? AND id <> ?', [$slug, $ignoreId])->fetch(); $i++) {
         $slug = "$base-$i";
     }
     return $slug;
+}
+
+/** Plain text to HTML: blank line = new paragraph, a line starting with "## " = subheading. */
+function body_html(string $text): string
+{
+    $html = '';
+    foreach (preg_split('/\n\s*\n/', trim(str_replace("\r\n", "\n", $text))) ?: [] as $block) {
+        $block = trim($block);
+        if ($block === '') continue;
+        $html .= str_starts_with($block, '## ') && !str_contains($block, "\n")
+            ? '<h2>' . e(substr($block, 3)) . '</h2>'
+            : '<p>' . nl2br(e($block)) . '</p>';
+    }
+    return $html;
 }
 
 function qa_list(string $json): array

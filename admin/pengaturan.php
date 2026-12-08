@@ -3,11 +3,11 @@ require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/admin.php';
 require_login();
 
-$texts = ['site_name', 'tagline', 'description', 'cta_label', 'nav_home', 'nav_menu', 'nav_barista', 'nav_tentang',
+$texts = ['site_name', 'tagline', 'description', 'cta_label', 'nav_home', 'nav_menu', 'nav_blog', 'nav_tentang',
     'about_title', 'about', 'hours_title', 'hours', 'location_title', 'address', 'maps_url', 'instagram', 'whatsapp'];
-$switches = ['show_barista', 'show_tentang', 'loader', 'loader_refresh'];
-$images = ['logo' => 'upload_logo', 'hero' => 'upload_image', 'about_photo' => 'upload_image'];
-$required = ['site_name' => 'Nama toko', 'nav_home' => 'Label beranda', 'nav_menu' => 'Label menu', 'nav_barista' => 'Label barista', 'nav_tentang' => 'Label tentang'];
+$switches = ['show_blog', 'show_tentang', 'loader', 'loader_refresh'];
+$images = ['logo' => 'upload_logo', 'loader_image' => 'upload_logo', 'hero' => 'upload_image', 'about_photo' => 'upload_image'];
+$required = ['site_name' => 'Nama toko', 'nav_home' => 'Label beranda', 'nav_menu' => 'Label menu', 'nav_blog' => 'Label blog', 'nav_tentang' => 'Label tentang'];
 
 $values = [];
 foreach ([...$texts, ...$switches, ...array_keys($images), 'accent'] as $k) $values[$k] = setting($k);
@@ -94,10 +94,10 @@ show_error($error);
         <div class="cols">
             <?php text_field('nav_home', 'Label beranda', $values['nav_home'], 'required maxlength="14"') ?>
             <?php text_field('nav_menu', 'Label menu', $values['nav_menu'], 'required maxlength="14"') ?>
-            <?php text_field('nav_barista', 'Label barista', $values['nav_barista'], 'required maxlength="14"') ?>
+            <?php text_field('nav_blog', 'Label blog', $values['nav_blog'], 'required maxlength="14"') ?>
             <?php text_field('nav_tentang', 'Label tentang', $values['nav_tentang'], 'required maxlength="14"') ?>
         </div>
-        <?php switch_field('show_barista', 'Tampilkan halaman barista', $values['show_barista'] === '1') ?>
+        <?php switch_field('show_blog', 'Tampilkan halaman blog', $values['show_blog'] === '1') ?>
         <?php switch_field('show_tentang', 'Tampilkan halaman tentang', $values['show_tentang'] === '1') ?>
     </section>
 
@@ -125,6 +125,7 @@ show_error($error);
 
     <section class="card"><h2>Loading screen</h2>
         <?php switch_field('loader', 'Tampilkan animasi pembuka', $values['loader'] === '1', 'Pengunjung bisa melewatinya dengan ketuk atau klik.') ?>
+        <?php photo_field('loader_image', 'Gambar pembuka', $values['loader_image'] ?: null, 'image/png', 'PNG transparan, maksimal 5 MB. Tampil di tengah layar warna utama, lalu meluncur ke pojok. Kosongkan untuk memakai tangan tiga jari.') ?>
         <?php switch_field('loader_refresh', 'Putar lagi saat halaman di-refresh', $values['loader_refresh'] === '1') ?>
     </section>
 

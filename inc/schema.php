@@ -1,6 +1,12 @@
 <?php
 declare(strict_types=1);
 
+const SAMPLE_POST = [
+    'Contoh tulisan blog',
+    'Ini contoh tampilan blog. Edit atau hapus lewat dashboard.',
+    "Tulis isi blog di sini. Beri satu baris kosong untuk memulai paragraf baru.\n\n## Contoh subjudul\n\nBaris yang diawali tanda ## akan tampil sebagai subjudul.",
+];
+
 function install_schema(PDO $pdo): void
 {
     $pdo->beginTransaction();
@@ -12,10 +18,10 @@ function install_schema(PDO $pdo): void
             price INTEGER NOT NULL DEFAULT 0, photo TEXT, available INTEGER NOT NULL DEFAULT 1,
             featured INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0
         );
-        CREATE TABLE IF NOT EXISTS interviews (
-            id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, role TEXT NOT NULL DEFAULT "",
-            title TEXT NOT NULL, intro TEXT NOT NULL DEFAULT "", quote TEXT NOT NULL DEFAULT "",
-            favorite TEXT NOT NULL DEFAULT "", qa TEXT NOT NULL DEFAULT "[]", photo TEXT,
+        CREATE TABLE IF NOT EXISTS posts (
+            id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL DEFAULT "",
+            title TEXT NOT NULL, intro TEXT NOT NULL DEFAULT "", body TEXT NOT NULL DEFAULT "",
+            quote TEXT NOT NULL DEFAULT "", qa TEXT NOT NULL DEFAULT "[]", photo TEXT,
             published INTEGER NOT NULL DEFAULT 0, date TEXT NOT NULL
         );
     ');
@@ -49,20 +55,53 @@ function install_schema(PDO $pdo): void
         }
     }
 
-    if (!$pdo->query('SELECT COUNT(*) FROM interviews')->fetchColumn()) {
-        $pdo->prepare('INSERT INTO interviews (slug, name, role, title, intro, quote, favorite, qa, published, date) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            ->execute([
-                'contoh-wawancara', 'Nama Barista', 'Head Barista',
-                'Contoh wawancara: di balik bar Sanōma',
-                'Ini contoh tampilan wawancara. Edit atau hapus lewat dashboard.',
-                'Tulis satu kutipan yang paling berkesan di sini.',
-                'Matcha Latte',
-                json_encode([
-                    ['q' => 'Kapan pertama kali jatuh cinta dengan kopi?', 'a' => 'Jawaban barista ditulis di sini.'],
-                    ['q' => 'Minuman apa yang wajib dicoba pengunjung baru?', 'a' => 'Jawaban barista ditulis di sini.'],
-                ], JSON_UNESCAPED_UNICODE),
-                1, date('Y-m-d'),
-            ]);
+    if (!$pdo->query('SELECT COUNT(*) FROM posts')->fetchColumn()) {
+        $pdo->prepare('INSERT INTO posts (slug, title, intro, body, published, date) VALUES (?,?,?,?,?,?)')
+            ->execute(['contoh-blog', ...SAMPLE_POST, 1, date('Y-m-d')]);
     }
+    $pdo->exec('PRAGMA user_version = 2');
     $pdo->commit();
+}
+
+/** Version 1 stored barista interviews; version 2 is a general blog. Existing entries are kept. */
+function migrate_to_blog(PDO $pdo): void
+{
+    $pdo->exec('BEGIN IMMEDIATE');
+    // Another request may have migrated while this one waited for the lock.
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() >= 2) {
+        $pdo->exec('COMMIT');
+        return;
+    }
+    $pdo->exec('ALTER TABLE interviews RENAME TO posts');
+    $pdo->exec('ALTER TABLE posts ADD COLUMN body TEXT NOT NULL DEFAULT ""');
+
+    // Replace the untouched sample interview with a sample blog post.
+    $pdo->prepare("UPDATE posts SET slug = 'contoh-blog', name = '', title = ?, intro = ?, body = ?, quote = '', qa = '[]'
+                   WHERE slug = 'contoh-wawancara' AND name = 'Nama Barista' AND qa LIKE '%Jawaban barista ditulis di sini%'")
+        ->execute(SAMPLE_POST);
+
+    $pdo->exec("INSERT OR IGNORE INTO settings (key, value) SELECT 'show_blog', value FROM settings WHERE key = 'show_barista'");
+    $pdo->exec("INSERT OR IGNORE INTO settings (key, value) SELECT 'nav_blog', value FROM settings WHERE key = 'nav_barista' AND value <> 'Barista'");
+    $pdo->exec("DELETE FROM settings WHERE key IN ('show_barista', 'nav_barista')");
+    $pdo->exec('PRAGMA user_version = 2');
+    $pdo->exec('COMMIT');
+}
+
+/** Version 3 adds the link-in-bio page (links.php). */
+function add_links(PDO $pdo): void
+{
+    $pdo->exec('BEGIN IMMEDIATE');
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() >= 3) {
+        $pdo->exec('COMMIT');
+        return;
+    }
+    $pdo->exec('CREATE TABLE IF NOT EXISTS links (
+        id INTEGER PRIMARY KEY, title TEXT NOT NULL, subtitle TEXT NOT NULL DEFAULT "", url TEXT NOT NULL DEFAULT "",
+        children TEXT NOT NULL DEFAULT "", active INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0
+    )');
+    $add = $pdo->prepare('INSERT INTO links (title, subtitle, url, sort) VALUES (?,?,?,?)');
+    $add->execute(['Website', 'Kenalan dengan Sanōma', 'index.php', 1]);
+    $add->execute(['Menu', 'Kopi, matcha, dan pastry', 'menu.php', 2]);
+    $pdo->exec('PRAGMA user_version = 3');
+    $pdo->exec('COMMIT');
 }

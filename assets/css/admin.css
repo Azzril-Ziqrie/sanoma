@@ -74,7 +74,8 @@ small { display: block; color: var(--muted); font-size: .8125rem; }
 .savebar { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; padding: .75rem 0; margin-bottom: 1.25rem; background: var(--bg); border-top: 1px solid var(--line); }
 .toolbar { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
 .toolbar input { flex: 1 1 14rem; width: auto !important; }
-.catrow { display: grid; grid-template-columns: 1fr 6rem; gap: .625rem; margin-bottom: .625rem; }
+.count { color: var(--muted); font-size: .8125rem; align-self: center; }
+.catrow { display: grid; grid-template-columns: 1fr 5rem 4.5rem; gap: .625rem; margin-bottom: .625rem; }
 .catrow + .btn { margin-top: .5rem; }
 
 .flash { padding: .75rem 1rem; margin-bottom: 1.25rem; border: 1px solid var(--ok); border-left-width: 6px; border-radius: 8px; background: var(--surface); }

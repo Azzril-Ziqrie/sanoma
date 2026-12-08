@@ -5,7 +5,7 @@ declare(strict_types=1);
 function public_pages(): array
 {
     $pages = ['menu' => 'menu.php'];
-    if (setting('show_barista') === '1') $pages['barista'] = 'barista.php';
+    if (setting('show_blog') === '1') $pages['blog'] = 'blogs.php';
     if (setting('show_tentang') === '1') $pages['tentang'] = 'tentang.php';
     return $pages;
 }
@@ -24,7 +24,7 @@ function logo_mark(): string
 {
     $logo = setting('logo');
     if ($logo) return '<img src="' . e(photo_url($logo)) . '" alt="' . e(setting('site_name')) . '">';
-    return '<span class="mark mark-wordmark" role="img" aria-label="' . e(setting('site_name')) . '"></span>';
+    return '<span class="mark mark-submark" role="img" aria-label="' . e(setting('site_name')) . '"></span>';
 }
 
 /** @param string $theme 'photo' (full-bleed, light text) or 'paper' (content page) */
@@ -47,7 +47,7 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
 <link rel="stylesheet" href="<?= asset('assets/css/site.css') ?>">
 <style><?= accent_style() ?></style>
 <?php if ($loader): ?>
-<link rel="preload" as="image" href="<?= url('assets/img/loader/hand-walk.png') ?>">
+<link rel="preload" as="image" href="<?= e(setting('loader_image') ? photo_url(setting('loader_image')) : url('assets/img/loader/hand-walk.png')) ?>">
 <script>
 // Intro: first visit<?= setting('loader_refresh') === '1' ? ' and every refresh' : '' ?>; add ?loader to the address to replay it.
 (function () {
@@ -56,7 +56,7 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
     var again = <?= setting('loader_refresh') === '1' ? 'true' : 'false' ?> && nav && nav.type === 'reload';
     if (/[?&]loader\b/.test(location.search) || ((!seen || again) && !matchMedia('(prefers-reduced-motion: reduce)').matches)) {
         var c = document.documentElement.classList;
-        c.add('loading');
+        c.add('loading', 'intro');
         setTimeout(function () { c.remove('loading'); }, 8000);
     }
 })();
@@ -97,7 +97,7 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
 <?php
 }
 
-/** Intro screen: the three fingers "walk" while the letters S-A-N-O-M-A go one lap around the hand. */
+/** Intro screen: the fingers "walk" while the letters S-A-N-O-M-A go one lap, then the logo moves to the corner. */
 function loader(): void
 {
     // [file, left, top, width, height] on the 640x606 logo canvas
@@ -107,11 +107,15 @@ function loader(): void
     ?>
 <div id="loader" aria-hidden="true" title="Ketuk untuk melewati">
     <div class="stage">
+    <?php if (setting('loader_image')): ?>
+        <img src="<?= e(photo_url(setting('loader_image'))) ?>" alt="">
+    <?php else: ?>
         <span class="hand" style="left:<?= $pct(117, 640) ?>;top:<?= $pct(-24, 606) ?>;width:<?= $pct(398, 640) ?>;height:<?= $pct(480, 606) ?>"></span>
         <?php foreach ($letters as [$file, $x, $y, $w, $h]): ?>
         <span class="letter" data-x="<?= $x + $w / 2 ?>" data-y="<?= $y + $h / 2 ?>" data-w="<?= $w ?>" data-h="<?= $h ?>"
               style="left:<?= $pct($x, 640) ?>;top:<?= $pct($y, 606) ?>;width:<?= $pct($w, 640) ?>;height:<?= $pct($h, 606) ?>;--m:url('<?= url("assets/img/loader/$file.png") ?>')"></span>
         <?php endforeach ?>
+    <?php endif ?>
     </div>
 </div>
 <script src="<?= asset('assets/js/loader.js') ?>"></script>

@@ -10,10 +10,48 @@ if ($edit !== '' && $edit !== 'new') {
     if (!$item) { flash('Menu tidak ditemukan.', 'err'); redirect('admin/menu.php'); }
 }
 
+/** Categories used by menu items plus empty ones created in the dashboard. */
+function all_categories(): array
+{
+    $used = q('SELECT DISTINCT category FROM menu_items')->fetchAll(PDO::FETCH_COLUMN);
+    $saved = qa_list(q("SELECT value FROM settings WHERE key = 'category_order'")->fetchColumn() ?: '[]');
+    return ordered_categories(array_values(array_unique(array_map('strval', [...$used, ...$saved]))));
+}
+
+function save_categories(array $names): void
+{
+    save_setting('category_order', json_encode(array_values($names), JSON_UNESCAPED_UNICODE));
+}
+
 $error = '';
 if (is_post()) {
     csrf_check();
     $action = post('action');
+
+    if ($action === 'add_category') {
+        $name = post('new_category');
+        $existing = all_categories();
+        if ($name === '') {
+            flash('Isi nama kategori baru.', 'err');
+        } elseif (in_array(mb_strtolower($name), array_map('mb_strtolower', $existing), true)) {
+            flash('Kategori "' . $name . '" sudah ada.', 'err');
+        } else {
+            save_categories([...$existing, $name]);
+            flash('Kategori "' . $name . '" ditambahkan. Tampil di website setelah ada menunya.');
+        }
+        redirect('admin/menu.php#kategori');
+    }
+
+    if ($action === 'delete_category') {
+        $name = post('name');
+        if (q('SELECT 1 FROM menu_items WHERE category = ?', [$name])->fetch()) {
+            flash('Kategori "' . $name . '" masih berisi menu. Pindahkan atau hapus menunya dulu.', 'err');
+        } else {
+            save_categories(array_filter(all_categories(), fn($c) => $c !== $name));
+            flash('Kategori "' . $name . '" dihapus.');
+        }
+        redirect('admin/menu.php#kategori');
+    }
 
     if ($action === 'categories') {
         $old = (array) ($_POST['cat_old'] ?? []);
@@ -31,7 +69,7 @@ if (is_post()) {
             foreach ($ids as $id) q('UPDATE menu_items SET category = ? WHERE id = ?', [(string) $to, $id]);
         }
         asort($positions);
-        save_setting('category_order', json_encode(array_map('strval', array_keys($positions)), JSON_UNESCAPED_UNICODE));
+        save_categories(array_map('strval', array_keys($positions)));
         db()->commit();
         flash('Kategori disimpan.');
         redirect('admin/menu.php');
@@ -78,7 +116,7 @@ if (is_post()) {
 }
 
 if ($edit !== ''):
-    $categories = q('SELECT DISTINCT category FROM menu_items ORDER BY category')->fetchAll(PDO::FETCH_COLUMN);
+    $categories = all_categories();
     admin_start($item['id'] ? 'Edit menu' : 'Tambah menu', 'menu');
     show_error($error);
     ?>
@@ -129,21 +167,41 @@ else:
         </tbody>
     </table></div>
 
-    <?php if ($items): $categories = ordered_categories(array_values(array_unique(array_column($items, 'category')))); ?>
-    <form method="post" class="card" data-guard>
-        <?= csrf_field() ?>
+    <?php
+    $categories = all_categories();
+    $counts = array_count_values(array_map('strval', array_column($items, 'category')));
+    ?>
+    <section class="card" id="kategori">
         <h2>Kategori</h2>
-        <p class="hint">Ubah nama atau urutan kategori di halaman menu. Angka kecil tampil duluan.</p>
-        <?php foreach ($categories as $n => $cat): ?>
-            <div class="catrow">
-                <input type="hidden" name="cat_old[<?= $n ?>]" value="<?= e($cat) ?>">
-                <input name="cat_new[<?= $n ?>]" value="<?= e($cat) ?>" required aria-label="Nama kategori <?= e($cat) ?>">
-                <input type="number" name="cat_pos[<?= $n ?>]" value="<?= $n + 1 ?>" aria-label="Urutan kategori <?= e($cat) ?>">
-            </div>
+        <form method="post" class="toolbar">
+            <?= csrf_field() ?>
+            <input name="new_category" required maxlength="40" placeholder="Nama kategori baru, misal Non-Coffee" aria-label="Nama kategori baru">
+            <button class="btn" name="action" value="add_category">Tambah kategori</button>
+        </form>
+
+        <?php if ($categories): ?>
+        <p class="hint">Ubah nama atau urutan (angka kecil tampil duluan), lalu simpan. Hanya kategori kosong yang bisa dihapus.</p>
+        <form method="post" data-guard>
+            <?= csrf_field() ?>
+            <?php foreach ($categories as $n => $cat): $total = $counts[$cat] ?? 0; ?>
+                <div class="catrow">
+                    <input type="hidden" name="cat_old[<?= $n ?>]" value="<?= e($cat) ?>">
+                    <input name="cat_new[<?= $n ?>]" value="<?= e($cat) ?>" required maxlength="40" aria-label="Nama kategori <?= e($cat) ?>">
+                    <input type="number" name="cat_pos[<?= $n ?>]" value="<?= $n + 1 ?>" aria-label="Urutan kategori <?= e($cat) ?>">
+                    <?php if ($total): ?>
+                        <span class="count"><?= $total ?> menu</span>
+                    <?php else: ?>
+                        <button class="link danger" form="del-cat-<?= $n ?>">Hapus</button>
+                    <?php endif ?>
+                </div>
+            <?php endforeach ?>
+            <button class="btn plain" name="action" value="categories">Simpan kategori</button>
+        </form>
+        <?php foreach ($categories as $n => $cat): if (!empty($counts[$cat])) continue; ?>
+            <form method="post" id="del-cat-<?= $n ?>"><?= csrf_field() ?><input type="hidden" name="action" value="delete_category"><input type="hidden" name="name" value="<?= e($cat) ?>"></form>
         <?php endforeach ?>
-        <button class="btn plain" name="action" value="categories">Simpan kategori</button>
-    </form>
-    <?php endif ?>
+        <?php endif ?>
+    </section>
     <?php
 endif;
 admin_end();

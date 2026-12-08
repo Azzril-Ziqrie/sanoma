@@ -9,6 +9,11 @@ Tanpa Apache: `/opt/lampp/bin/php -S localhost:8000 router.php`, lalu buka http:
 
 Dashboard: `/admin/`. Kunjungan pertama diminta membuat akun admin (hanya bisa dari localhost).
 
+## Halaman
+
+Beranda, Menu, Blogs (`blogs.php`, `blog.php`), dan Tentang. Blog ditulis lewat `/admin/blog.php`.
+Halaman link untuk bio media sosial ada di `links.php`, diatur lewat `/admin/links.php`.
+
 ## Izin folder
 
 Apache XAMPP berjalan sebagai user `daemon`, jadi `data/` dan `uploads/` harus bisa ditulis:
