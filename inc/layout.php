@@ -4,9 +4,11 @@ declare(strict_types=1);
 /** @param string $theme 'photo' (full-bleed, light text) or 'paper' (cream page, dark text) */
 function public_pages(): array
 {
-    $pages = ['menu' => 'menu.php'];
-    if (setting('show_blog') === '1') $pages['blog'] = 'blogs.php';
-    if (setting('show_tentang') === '1') $pages['tentang'] = 'tentang.php';
+    $pages = [];
+    foreach (['tentang' => 'about.php', 'menu' => 'menu.php', 'booking' => 'booking.php', 'store' => 'store.php',
+              'press' => 'press.php', 'blog' => 'journal.php', 'events' => 'events.php'] as $key => $href) {
+        if ($key === 'menu' || setting("show_$key") === '1') $pages[$key] = $href;
+    }
     return $pages;
 }
 
@@ -36,7 +38,7 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
     $pages = public_pages();
     ?>
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -65,12 +67,12 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
 </head>
 <body class="theme-<?= e($theme) ?>">
 <?php if ($loader) loader() ?>
-<a class="skip" href="#main">Lewati ke konten</a>
+<a class="skip" href="#main">Skip to content</a>
 
 <header class="side">
     <a class="logo" href="<?= url() ?>"><?= logo_mark() ?></a>
 
-    <nav class="nav" aria-label="Navigasi utama">
+    <nav class="nav" aria-label="Main">
         <?php foreach ($pages as $key => $href): ?>
             <a href="<?= url($href) ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>><?= e(setting("nav_$key")) ?></a>
         <?php endforeach ?>
@@ -81,16 +83,29 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
         <p><?= e(setting('tagline')) ?></p>
         <p><?= nl2br(e(setting('hours'))) ?></p>
         <p><?php if ($maps): ?><a href="<?= e($maps) ?>" target="_blank" rel="noopener"><?= nl2br(e(setting('address'))) ?></a><?php else: ?><?= nl2br(e(setting('address'))) ?><?php endif ?></p>
-        <?php if ($theme === 'photo' && setting('cta_label') !== ''): ?><p><a class="button" href="<?= url('menu.php') ?>"><?= e(setting('cta_label')) ?></a></p><?php endif ?>
+        <?php if ($theme === 'photo' && setting('cta_label') !== ''): ?><p><a class="button" href="<?= url(setting('show_booking') === '1' ? 'booking.php' : 'menu.php') ?>"><?= e(setting('cta_label')) ?></a></p><?php endif ?>
         <?php if ($theme === 'photo' && social_links()): ?><p class="social"><?php foreach (social_links() as $label => $href): ?><a href="<?= e($href) ?>" target="_blank" rel="noopener"><?= $label ?></a><?php endforeach ?></p><?php endif ?>
     </div>
 </header>
 
-<nav class="tabbar" aria-label="Navigasi">
+<?php
+    // Phones: four direct tabs, the rest under "More".
+    $main = array_intersect_key($pages, array_flip(['menu', 'booking', 'store']));
+    $more = array_diff_key($pages, $main);
+?>
+<nav class="tabbar" aria-label="Navigation">
     <a href="<?= url() ?>"<?= $theme === 'photo' ? ' aria-current="page"' : '' ?>><?= e(setting('nav_home')) ?></a>
-    <?php foreach ($pages as $key => $href): ?>
+    <?php foreach ($main as $key => $href): ?>
         <a href="<?= url($href) ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>><?= e(setting("nav_$key")) ?></a>
     <?php endforeach ?>
+    <?php if ($more): ?>
+    <details class="more">
+        <summary<?= isset($more[$active]) ? ' aria-current="true"' : '' ?>>More</summary>
+        <div><?php foreach ($more as $key => $href): ?>
+            <a href="<?= url($href) ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>><?= e(setting("nav_$key")) ?></a>
+        <?php endforeach ?></div>
+    </details>
+    <?php endif ?>
 </nav>
 
 <main id="main">
@@ -105,7 +120,7 @@ function loader(): void
                 ['p5', 566, 226, 74, 95], ['p1', 372, 433, 145, 138], ['p4', 119, 488, 73, 118]];
     $pct = fn(float $v, int $of) => round($v / $of * 100, 3) . '%';
     ?>
-<div id="loader" aria-hidden="true" title="Ketuk untuk melewati">
+<div id="loader" aria-hidden="true" title="Tap to skip">
     <div class="stage">
     <?php if (setting('loader_image')): ?>
         <img src="<?= e(photo_url(setting('loader_image'))) ?>" alt="">
@@ -135,8 +150,8 @@ function page_end(): void
 function not_found(): never
 {
     http_response_code(404);
-    page_start('Tidak ditemukan');
-    echo '<div class="content"><h1>Halaman tidak ditemukan.</h1><p><a class="u" href="' . url() . '">Kembali ke beranda</a></p></div>';
+    page_start('Not found');
+    echo '<div class="content"><h1>Page not found.</h1><p><a class="u" href="' . url() . '">Back to home</a></p></div>';
     page_end();
     exit;
 }

@@ -15,16 +15,16 @@ if (is_post()) {
         redirect('admin/index.php');
     }
     sleep(1); // slow down password guessing
-    $error = 'Username atau password salah.';
+    $error = 'Wrong username or password.';
 }
 
-admin_start('Masuk', '', true);
+admin_start('Log in', '', true);
 show_error($error);
 ?>
 <form method="post">
     <?= csrf_field() ?>
     <div class="field"><label for="username">Username</label><input id="username" name="username" required autofocus value="<?= e(post('username')) ?>" autocomplete="username"></div>
     <div class="field"><label for="password">Password</label><input type="password" id="password" name="password" required autocomplete="current-password"></div>
-    <button class="btn">Masuk</button>
+    <button class="btn">Log in</button>
 </form>
 <?php admin_end();

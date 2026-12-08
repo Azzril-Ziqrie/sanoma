@@ -1,34 +1,38 @@
 # Sanōma — Coffee & Matcha Bar
 
-PHP + SQLite, tanpa framework dan tanpa build step. Butuh PHP 8.1+ dengan ekstensi pdo_sqlite dan gd.
+PHP + SQLite, no framework and no build step. Needs PHP 8.1+ with pdo_sqlite and gd.
 
-## Menjalankan
+## Running
 
-XAMPP: `sudo /opt/lampp/lampp startapache`, lalu buka http://localhost/sanoma/
-Tanpa Apache: `/opt/lampp/bin/php -S localhost:8000 router.php`, lalu buka http://localhost:8000/
+XAMPP: `sudo /opt/lampp/lampp startapache`, then open http://localhost/sanoma/
+Without Apache: `/opt/lampp/bin/php -S localhost:8000 router.php`, then open http://localhost:8000/
 
-Dashboard: `/admin/`. Kunjungan pertama diminta membuat akun admin (hanya bisa dari localhost).
+Dashboard: `/admin/`. The first visit asks you to create the admin account (localhost only).
 
-## Halaman
+## Pages
 
-Beranda, Menu, Blogs (`blogs.php`, `blog.php`), dan Tentang. Blog ditulis lewat `/admin/blog.php`.
-Halaman link untuk bio media sosial ada di `links.php`, diatur lewat `/admin/links.php`.
+Home (photo slideshow), About, Menu, Booking, Store, Press, Journal, Events. `links.php` is the link-in-bio page.
+Booking requests are saved to the dashboard; no message is sent automatically.
+The Store takes orders through WhatsApp (set the number under Settings); there is no online payment.
 
-## Izin folder
+## Site lock
 
-Apache XAMPP berjalan sebagai user `daemon`, jadi `data/` dan `uploads/` harus bisa ditulis:
+Dashboard → Settings → Site lock. Visitors get a maintenance page (HTTP 503); a logged in admin sees the real site.
+
+## Folder permissions
+
+XAMPP's Apache runs as `daemon`, so `data/` and `uploads/` must be writable:
 
     chmod 777 data uploads
-    chmod 666 data/sanoma.sqlite   # jika file sudah ada
+    chmod 666 data/sanoma.sqlite   # if the file exists
 
-Itu cukup untuk komputer lokal. Di server produksi, ubah pemilik folder ke user web server
-(`chown`) dan gunakan 750/640.
+That is enough for a local machine. In production, `chown` the folders to the web server user and use 750/640.
 
 ## Backup
 
-Salin `data/sanoma.sqlite` dan folder `uploads/`.
+Copy `data/sanoma.sqlite` and `uploads/`.
 
 ## Font
 
-Website memakai Roboto Mono. Font aksen "Rindu Hujan" di paket aset adalah versi DEMO
-(hanya untuk pemakaian pribadi), jadi tidak disertakan. Beli lisensinya dulu bila ingin dipakai.
+The site uses Roboto Mono. The "Rindu Hujan" accent font in the asset pack is a DEMO (personal use only),
+so it is not included. Buy a licence before using it.

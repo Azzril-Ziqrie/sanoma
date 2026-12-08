@@ -18,3 +18,30 @@
         });
     }
 })();
+
+(() => {
+    const box = document.querySelector('.slides');
+    const controls = box?.querySelector('.controls');
+    if (!controls) return;
+    const slides = box.querySelectorAll('.slide');
+    const play = controls.querySelector('[data-play]');
+    let at = 0, timer = null;
+    const show = (n) => {
+        slides[at].classList.remove('on');
+        at = (n + slides.length) % slides.length;
+        slides[at].classList.add('on');
+    };
+    const run = (on) => {
+        clearInterval(timer);
+        timer = on ? setInterval(() => show(at + 1), box.dataset.seconds * 1000) : null;
+        play.textContent = on ? 'Pause' : 'Play';
+    };
+    controls.hidden = false;
+    controls.addEventListener('click', (ev) => {
+        const btn = ev.target.closest('button');
+        if (!btn) return;
+        if (btn === play) run(!timer);
+        else { show(at + Number(btn.dataset.step)); run(false); }
+    });
+    run(!matchMedia('(prefers-reduced-motion: reduce)').matches);
+})();

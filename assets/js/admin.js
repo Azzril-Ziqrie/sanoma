@@ -50,6 +50,6 @@
         if (!btn) return;
         const row = btn.closest('.qa');
         if (!row.querySelector('textarea').value.trim()) row.remove();
-        else ask('Hapus pertanyaan beserta jawabannya?', () => { row.remove(); dirty = true; });
+        else ask('Delete this question and its answer?', () => { row.remove(); dirty = true; });
     });
 })();

@@ -7,7 +7,7 @@ $edit = is_string($_GET['edit'] ?? null) ? $_GET['edit'] : '';
 $item = ['id' => 0, 'name' => '', 'category' => '', 'description' => '', 'price' => '', 'photo' => null, 'available' => 1, 'featured' => 0, 'sort' => 0];
 if ($edit !== '' && $edit !== 'new') {
     $item = q('SELECT * FROM menu_items WHERE id = ?', [(int) $edit])->fetch();
-    if (!$item) { flash('Menu tidak ditemukan.', 'err'); redirect('admin/menu.php'); }
+    if (!$item) { flash('Item not found.', 'err'); redirect('admin/menu.php'); }
 }
 
 /** Categories used by menu items plus empty ones created in the dashboard. */
@@ -32,12 +32,12 @@ if (is_post()) {
         $name = post('new_category');
         $existing = all_categories();
         if ($name === '') {
-            flash('Isi nama kategori baru.', 'err');
+            flash('Enter a category name.', 'err');
         } elseif (in_array(mb_strtolower($name), array_map('mb_strtolower', $existing), true)) {
-            flash('Kategori "' . $name . '" sudah ada.', 'err');
+            flash('Category "' . $name . '" already exists.', 'err');
         } else {
             save_categories([...$existing, $name]);
-            flash('Kategori "' . $name . '" ditambahkan. Tampil di website setelah ada menunya.');
+            flash('Category "' . $name . '" added. It appears on the website once it has items.');
         }
         redirect('admin/menu.php#kategori');
     }
@@ -45,10 +45,10 @@ if (is_post()) {
     if ($action === 'delete_category') {
         $name = post('name');
         if (q('SELECT 1 FROM menu_items WHERE category = ?', [$name])->fetch()) {
-            flash('Kategori "' . $name . '" masih berisi menu. Pindahkan atau hapus menunya dulu.', 'err');
+            flash('Category "' . $name . '" still has items. Move or delete them first.', 'err');
         } else {
             save_categories(array_filter(all_categories(), fn($c) => $c !== $name));
-            flash('Kategori "' . $name . '" dihapus.');
+            flash('Category "' . $name . '" deleted.');
         }
         redirect('admin/menu.php#kategori');
     }
@@ -59,7 +59,7 @@ if (is_post()) {
         $positions = [];
         foreach ($old as $n => $from) {
             $to = trim((string) ($_POST['cat_new'][$n] ?? ''));
-            if ($to === '') { flash('Nama kategori tidak boleh kosong.', 'err'); redirect('admin/menu.php'); }
+            if ($to === '') { flash('Category names cannot be empty.', 'err'); redirect('admin/menu.php'); }
             // Collect ids first so that swapping two names does not merge them.
             $moves[$to] = [...($moves[$to] ?? []), ...q('SELECT id FROM menu_items WHERE category = ?', [(string) $from])->fetchAll(PDO::FETCH_COLUMN)];
             $positions[$to] = (int) ($_POST['cat_pos'][$n] ?? 0);
@@ -71,7 +71,7 @@ if (is_post()) {
         asort($positions);
         save_categories(array_map('strval', array_keys($positions)));
         db()->commit();
-        flash('Kategori disimpan.');
+        flash('Categories saved.');
         redirect('admin/menu.php');
     }
 
@@ -80,10 +80,10 @@ if (is_post()) {
         if ($row && $action === 'delete') {
             q('DELETE FROM menu_items WHERE id = ?', [$row['id']]);
             delete_upload($row['photo']);
-            flash('Menu "' . $row['name'] . '" dihapus.');
+            flash('Item "' . $row['name'] . '" deleted.');
         } elseif ($row) {
             q('UPDATE menu_items SET available = 1 - available WHERE id = ?', [$row['id']]);
-            flash('Status "' . $row['name'] . '" diperbarui.');
+            flash('Status of "' . $row['name'] . '" updated.');
         }
         redirect('admin/menu.php');
     }
@@ -94,9 +94,9 @@ if (is_post()) {
         'available' => empty($_POST['available']) ? 0 : 1, 'featured' => empty($_POST['featured']) ? 0 : 1,
     ]);
     if ($item['name'] === '' || $item['category'] === '') {
-        $error = 'Nama dan kategori wajib diisi.';
+        $error = 'Enter a name and a category.';
     } elseif (!ctype_digit($item['price'])) {
-        $error = 'Harga harus berupa angka tanpa titik, contoh: 28000.';
+        $error = 'Enter the price as digits only, for example 28000.';
     } else {
         try {
             [$photo, $old] = photo_change('photo', $item['photo']);
@@ -107,7 +107,7 @@ if (is_post()) {
                 q('INSERT INTO menu_items (name, category, description, price, photo, available, featured, sort) VALUES (?,?,?,?,?,?,?,?)', $data);
             }
             delete_upload($old);
-            flash('Menu "' . $item['name'] . '" disimpan.');
+            flash('Item "' . $item['name'] . '" saved.');
             redirect('admin/menu.php');
         } catch (RuntimeException $ex) {
             $error = $ex->getMessage();
@@ -117,25 +117,25 @@ if (is_post()) {
 
 if ($edit !== ''):
     $categories = all_categories();
-    admin_start($item['id'] ? 'Edit menu' : 'Tambah menu', 'menu');
+    admin_start($item['id'] ? 'Edit item' : 'Add item', 'menu');
     show_error($error);
     ?>
     <form method="post" enctype="multipart/form-data" class="card" data-guard>
         <?= csrf_field() ?>
-        <div class="field"><label for="name">Nama menu</label><input id="name" name="name" required value="<?= e($item['name']) ?>"></div>
+        <div class="field"><label for="name">Item name</label><input id="name" name="name" required value="<?= e($item['name']) ?>"></div>
         <div class="cols">
-            <div class="field"><label for="category">Kategori</label>
+            <div class="field"><label for="category">Category</label>
                 <input id="category" name="category" required list="cats" value="<?= e($item['category']) ?>" placeholder="Coffee, Matcha, Pastry…">
                 <datalist id="cats"><?php foreach ($categories as $c): ?><option value="<?= e($c) ?>"><?php endforeach ?></datalist>
             </div>
-            <div class="field"><label for="price">Harga (Rp)</label><input type="number" id="price" name="price" required min="0" step="1" inputmode="numeric" value="<?= e((string) $item['price']) ?>"></div>
-            <div class="field"><label for="sort">Urutan</label><input type="number" id="sort" name="sort" value="<?= (int) $item['sort'] ?>"><small>Angka kecil tampil duluan.</small></div>
+            <div class="field"><label for="price">Price (Rp)</label><input type="number" id="price" name="price" required min="0" step="1" inputmode="numeric" value="<?= e((string) $item['price']) ?>"></div>
+            <div class="field"><label for="sort">Order</label><input type="number" id="sort" name="sort" value="<?= (int) $item['sort'] ?>"><small>Lower numbers show first.</small></div>
         </div>
-        <div class="field"><label for="description">Deskripsi</label><textarea id="description" name="description" rows="3"><?= e($item['description']) ?></textarea></div>
-        <?php photo_field('photo', 'Foto menu', $item['photo']) ?>
-        <?php switch_field('available', 'Tersedia', (bool) $item['available']) ?>
-        <?php switch_field('featured', 'Tandai sebagai favorit', (bool) $item['featured']) ?>
-        <p class="actions"><button class="btn">Simpan menu</button> <a class="btn plain" href="<?= url('admin/menu.php') ?>">Batal</a></p>
+        <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="3"><?= e($item['description']) ?></textarea></div>
+        <?php photo_field('photo', 'Item photo', $item['photo']) ?>
+        <?php switch_field('available', 'Available', (bool) $item['available']) ?>
+        <?php switch_field('featured', 'Mark as favourite', (bool) $item['featured']) ?>
+        <p class="actions"><button class="btn">Save item</button> <a class="btn plain" href="<?= url('admin/menu.php') ?>">Cancel</a></p>
     </form>
     <?php
 else:
@@ -143,27 +143,27 @@ else:
     admin_start('Menu', 'menu');
     ?>
     <div class="toolbar">
-        <input type="search" data-search="#menu-rows" placeholder="Cari nama atau kategori" aria-label="Cari menu">
-        <a class="btn" href="<?= url('admin/menu.php?edit=new') ?>">Tambah menu</a>
+        <input type="search" data-search="#menu-rows" placeholder="Search name or category" aria-label="Search items">
+        <a class="btn" href="<?= url('admin/menu.php?edit=new') ?>">Add item</a>
     </div>
     <div class="table"><table>
-        <thead><tr><th>Foto</th><th>Nama</th><th>Kategori</th><th>Harga</th><th>Status</th><th>Aksi</th></tr></thead>
+        <thead><tr><th>Photo</th><th>Name</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody id="menu-rows">
         <?php foreach ($items as $row): ?>
             <tr>
                 <td><?php if ($row['photo']): ?><img class="mini" src="<?= e(photo_url($row['photo'])) ?>" alt=""><?php else: ?><span class="mini"></span><?php endif ?></td>
-                <td><?= e($row['name']) ?><?= $row['featured'] ? ' <span class="badge">favorit</span>' : '' ?></td>
+                <td><?= e($row['name']) ?><?= $row['featured'] ? ' <span class="badge">favourite</span>' : '' ?></td>
                 <td><?= e($row['category']) ?></td>
                 <td><?= rupiah((int) $row['price']) ?></td>
                 <td><form method="post"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $row['id'] ?>">
-                    <input type="hidden" name="action" value="toggle"><button class="toggle" role="switch" aria-checked="<?= $row['available'] ? 'true' : 'false' ?>" aria-label="Ketersediaan <?= e($row['name']) ?>"><span></span><?= $row['available'] ? 'Tersedia' : 'Habis' ?></button></form></td>
+                    <input type="hidden" name="action" value="toggle"><button class="toggle" role="switch" aria-checked="<?= $row['available'] ? 'true' : 'false' ?>" aria-label="Availability of <?= e($row['name']) ?>"><span></span><?= $row['available'] ? 'Available' : 'Sold out' ?></button></form></td>
                 <td class="ops">
                     <a href="<?= url('admin/menu.php?edit=' . (int) $row['id']) ?>">Edit</a>
-                    <form method="post" data-confirm="Hapus menu &quot;<?= e($row['name']) ?>&quot;?"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $row['id'] ?>"><button name="action" value="delete" class="link danger">Hapus</button></form>
+                    <form method="post" data-confirm="Delete item &quot;<?= e($row['name']) ?>&quot;?"><?= csrf_field() ?><input type="hidden" name="id" value="<?= (int) $row['id'] ?>"><button name="action" value="delete" class="link danger">Delete</button></form>
                 </td>
             </tr>
         <?php endforeach ?>
-        <?php if (!$items): ?><tr><td colspan="6">Belum ada menu.</td></tr><?php endif ?>
+        <?php if (!$items): ?><tr><td colspan="6">No items yet.</td></tr><?php endif ?>
         </tbody>
     </table></div>
 
@@ -172,30 +172,30 @@ else:
     $counts = array_count_values(array_map('strval', array_column($items, 'category')));
     ?>
     <section class="card" id="kategori">
-        <h2>Kategori</h2>
+        <h2>Categories</h2>
         <form method="post" class="toolbar">
             <?= csrf_field() ?>
-            <input name="new_category" required maxlength="40" placeholder="Nama kategori baru, misal Non-Coffee" aria-label="Nama kategori baru">
-            <button class="btn" name="action" value="add_category">Tambah kategori</button>
+            <input name="new_category" required maxlength="40" placeholder="New category, e.g. Non-Coffee" aria-label="New category name">
+            <button class="btn" name="action" value="add_category">Add category</button>
         </form>
 
         <?php if ($categories): ?>
-        <p class="hint">Ubah nama atau urutan (angka kecil tampil duluan), lalu simpan. Hanya kategori kosong yang bisa dihapus.</p>
+        <p class="hint">Rename or reorder (lower numbers show first), then save. Only empty categories can be deleted.</p>
         <form method="post" data-guard>
             <?= csrf_field() ?>
             <?php foreach ($categories as $n => $cat): $total = $counts[$cat] ?? 0; ?>
                 <div class="catrow">
                     <input type="hidden" name="cat_old[<?= $n ?>]" value="<?= e($cat) ?>">
-                    <input name="cat_new[<?= $n ?>]" value="<?= e($cat) ?>" required maxlength="40" aria-label="Nama kategori <?= e($cat) ?>">
-                    <input type="number" name="cat_pos[<?= $n ?>]" value="<?= $n + 1 ?>" aria-label="Urutan kategori <?= e($cat) ?>">
+                    <input name="cat_new[<?= $n ?>]" value="<?= e($cat) ?>" required maxlength="40" aria-label="Name of category <?= e($cat) ?>">
+                    <input type="number" name="cat_pos[<?= $n ?>]" value="<?= $n + 1 ?>" aria-label="Order of category <?= e($cat) ?>">
                     <?php if ($total): ?>
-                        <span class="count"><?= $total ?> menu</span>
+                        <span class="count"><?= $total ?> items</span>
                     <?php else: ?>
-                        <button class="link danger" form="del-cat-<?= $n ?>">Hapus</button>
+                        <button class="link danger" form="del-cat-<?= $n ?>">Delete</button>
                     <?php endif ?>
                 </div>
             <?php endforeach ?>
-            <button class="btn plain" name="action" value="categories">Simpan kategori</button>
+            <button class="btn plain" name="action" value="categories">Save categories</button>
         </form>
         <?php foreach ($categories as $n => $cat): if (!empty($counts[$cat])) continue; ?>
             <form method="post" id="del-cat-<?= $n ?>"><?= csrf_field() ?><input type="hidden" name="action" value="delete_category"><input type="hidden" name="name" value="<?= e($cat) ?>"></form>

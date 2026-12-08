@@ -3,12 +3,18 @@ require __DIR__ . '/../inc/bootstrap.php';
 require __DIR__ . '/../inc/admin.php';
 require_login();
 
-$texts = ['site_name', 'tagline', 'description', 'cta_label', 'nav_home', 'nav_menu', 'nav_blog', 'nav_tentang',
-    'about_title', 'about', 'hours_title', 'hours', 'location_title', 'address', 'maps_url', 'instagram', 'whatsapp'];
-$switches = ['show_blog', 'show_tentang', 'loader', 'loader_refresh'];
-$images = ['logo' => 'upload_logo', 'loader_image' => 'upload_logo', 'hero' => 'upload_image', 'about_photo' => 'upload_image'];
-$required = ['site_name' => 'Nama toko', 'nav_home' => 'Label beranda', 'nav_menu' => 'Label menu', 'nav_blog' => 'Label blog', 'nav_tentang' => 'Label tentang'];
-
+$nav = ['home', 'tentang', 'menu', 'booking', 'store', 'press', 'blog', 'events'];
+$pageTexts = [
+    'text_booking_intro' => 'Booking: introduction', 'text_booking_button' => 'Booking: button', 'text_booking_done' => 'Booking: message after sending',
+    'text_store_intro' => 'Store: introduction', 'text_store_button' => 'Store: order button', 'text_store_empty' => 'Store: when empty',
+    'text_press_empty' => 'Press: when empty', 'text_blog_empty' => 'Journal: when empty', 'text_events_empty' => 'Events: when empty', 'text_menu_empty' => 'Menu: when empty',
+];
+$texts = ['site_name', 'tagline', 'description', 'cta_label', ...array_map(fn($k) => "nav_$k", $nav),
+    'about_title', 'about', 'hours_title', 'hours', 'location_title', 'address', 'maps_url', 'instagram', 'whatsapp', 'lock_title', 'lock_message', 'slide_seconds', 'booking_max', ...array_keys($pageTexts)];
+$switches = ['lock', 'show_tentang', 'show_booking', 'show_store', 'show_press', 'show_blog', 'show_events', 'loader', 'loader_refresh'];
+$images = ['lock_photo' => 'upload_image', 'logo' => 'upload_logo', 'loader_image' => 'upload_logo', 'hero' => 'upload_image', 'about_photo' => 'upload_image'];
+$required = ['site_name' => 'Shop name'];
+foreach ($nav as $k) $required["nav_$k"] = 'Every navigation label';
 $values = [];
 foreach ([...$texts, ...$switches, ...array_keys($images), 'accent'] as $k) $values[$k] = setting($k);
 $error = '';
@@ -20,13 +26,13 @@ if (is_post()) {
         $user = q('SELECT * FROM users WHERE id = ?', [$_SESSION['uid']])->fetch();
         $new = (string) ($_POST['new'] ?? '');
         if (!password_verify((string) ($_POST['current'] ?? ''), $user['password'])) {
-            $error = 'Password lama salah. Ketik ulang password yang sekarang dipakai.';
+            $error = 'Current password is wrong. Type the password you use now.';
         } elseif (strlen($new) < 8) {
-            $error = 'Pilih password baru minimal 8 karakter.';
+            $error = 'Use at least 8 characters for the new password.';
         } else {
             q('UPDATE users SET password = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $user['id']]);
             session_regenerate_id(true);
-            flash('Password diganti.');
+            flash('Password changed.');
             redirect('admin/pengaturan.php');
         }
     } else {
@@ -35,10 +41,10 @@ if (is_post()) {
         $values['accent'] = isset(ACCENTS[post('accent')]) ? post('accent') : 'merah';
 
         foreach ($required as $k => $label) {
-            if ($values[$k] === '') { $error = "$label tidak boleh kosong."; break; }
+            if ($values[$k] === '') { $error = "$label is required."; break; }
         }
         if (!$error && $values['maps_url'] !== '' && !safe_link($values['maps_url'])) {
-            $error = 'Link Google Maps harus diawali http:// atau https://';
+            $error = 'The Google Maps link must start with http:// or https://';
         }
         if (!$error) {
             $new = [];
@@ -53,7 +59,7 @@ if (is_post()) {
                 }
                 foreach ($values as $k => $v) save_setting($k, $v);
                 array_map('delete_upload', $old);
-                flash('Pengaturan disimpan.');
+                flash('Settings saved.');
                 redirect('admin/pengaturan.php');
             } catch (RuntimeException $ex) {
                 // Nothing was saved, so drop files uploaded during this attempt and keep the old ones.
@@ -65,18 +71,25 @@ if (is_post()) {
     }
 }
 
-admin_start('Pengaturan', 'pengaturan');
+admin_start('Settings', 'pengaturan');
 show_error($error);
 ?>
 <form method="post" enctype="multipart/form-data" data-guard>
     <?= csrf_field() ?>
 
-    <section class="card"><h2>Identitas</h2>
-        <?php text_field('site_name', 'Nama toko', $values['site_name'], 'required') ?>
+    <section class="card" id="lock"><h2>Site lock</h2>
+        <?php switch_field('lock', 'Lock the website', $values['lock'] === '1', 'Visitors see the maintenance screen. You still see the site while logged in.') ?>
+        <?php text_field('lock_title', 'Heading', $values['lock_title'], 'maxlength="60"') ?>
+        <?php text_field('lock_message', 'Message', $values['lock_message'], 'maxlength="200"') ?>
+        <?php photo_field('lock_photo', 'Background photo', $values['lock_photo'] ?: null) ?>
+    </section>
+
+    <section class="card"><h2>Identity</h2>
+        <?php text_field('site_name', 'Shop name', $values['site_name'], 'required') ?>
         <?php text_field('tagline', 'Tagline', $values['tagline']) ?>
-        <?php text_field('description', 'Deskripsi untuk mesin pencari', $values['description']) ?>
-        <?php photo_field('logo', 'Logo', $values['logo'] ?: null, 'image/png', 'PNG transparan. Kosongkan untuk memakai logo Sanōma. Logo yang diunggah tampil dengan warna aslinya.') ?>
-        <fieldset class="field"><legend>Warna utama</legend>
+        <?php text_field('description', 'Search engine description', $values['description']) ?>
+        <?php photo_field('logo', 'Logo', $values['logo'] ?: null, 'image/png', 'Transparent PNG. Leave empty to use the Sanōma logo. Uploaded logos keep their own colours.') ?>
+        <fieldset class="field"><legend>Main colour</legend>
             <div class="swatches">
             <?php foreach (ACCENTS as $key => [$color, , $name]): ?>
                 <label><input type="radio" name="accent" value="<?= $key ?>"<?= $values['accent'] === $key ? ' checked' : '' ?>><span style="background:<?= $color ?>"></span><?= $name ?></label>
@@ -85,60 +98,63 @@ show_error($error);
         </fieldset>
     </section>
 
-    <section class="card"><h2>Beranda</h2>
-        <?php photo_field('hero', 'Foto layar penuh', $values['hero'] ?: null, 'image/jpeg,image/png,image/webp', 'Sebaiknya foto landscape. JPG, PNG, atau WEBP.') ?>
-        <?php text_field('cta_label', 'Teks tombol menu (kosongkan untuk menyembunyikan)', $values['cta_label']) ?>
+    <section class="card"><h2>Home</h2>
+        <?php photo_field('hero', 'Full-screen photo (used when there are no slides)', $values['hero'] ?: null, 'image/jpeg,image/png,image/webp', 'Landscape works best. JPG, PNG, or WEBP.') ?>
+        <p class="hint"><a href="<?= url('admin/content.php?type=slides') ?>">Manage slides</a></p>
+        <?php text_field('slide_seconds', 'Seconds per slide', $values['slide_seconds'], 'type="number" min="3" max="30"') ?>
+        <?php text_field('cta_label', 'Home button text (leave empty to hide)', $values['cta_label']) ?>
     </section>
 
-    <section class="card"><h2>Navigasi</h2>
+    <section class="card"><h2>Navigation</h2>
         <div class="cols">
-            <?php text_field('nav_home', 'Label beranda', $values['nav_home'], 'required maxlength="14"') ?>
-            <?php text_field('nav_menu', 'Label menu', $values['nav_menu'], 'required maxlength="14"') ?>
-            <?php text_field('nav_blog', 'Label blog', $values['nav_blog'], 'required maxlength="14"') ?>
-            <?php text_field('nav_tentang', 'Label tentang', $values['nav_tentang'], 'required maxlength="14"') ?>
+            <?php foreach ($nav as $k) text_field("nav_$k", ucfirst($k === 'tentang' ? 'about' : ($k === 'blog' ? 'journal' : $k)) . ' label', $values["nav_$k"], 'required maxlength="14"') ?>
         </div>
-        <?php switch_field('show_blog', 'Tampilkan halaman blog', $values['show_blog'] === '1') ?>
-        <?php switch_field('show_tentang', 'Tampilkan halaman tentang', $values['show_tentang'] === '1') ?>
+        <?php foreach (['tentang' => 'About', 'booking' => 'Booking', 'store' => 'Store', 'press' => 'Press', 'blog' => 'Journal', 'events' => 'Events'] as $k => $label) switch_field("show_$k", "Show the $label page", $values["show_$k"] === '1') ?>
     </section>
 
-    <section class="card"><h2>Halaman tentang</h2>
-        <?php text_field('about_title', 'Judul (boleh kosong)', $values['about_title']) ?>
-        <?php photo_field('about_photo', 'Foto', $values['about_photo'] ?: null) ?>
-        <div class="field"><label for="about">Cerita toko</label><textarea id="about" name="about" rows="8"><?= e($values['about']) ?></textarea></div>
+    <section class="card"><h2>About page</h2>
+        <?php text_field('about_title', 'Heading (optional)', $values['about_title']) ?>
+        <?php photo_field('about_photo', 'Photo', $values['about_photo'] ?: null) ?>
+        <div class="field"><label for="about">Your story</label><textarea id="about" name="about" rows="8"><?= e($values['about']) ?></textarea></div>
     </section>
 
-    <section class="card"><h2>Jam, lokasi, dan kontak</h2>
+    <section class="card"><h2>Page text</h2>
+        <?php foreach ($pageTexts as $k => $label) text_field($k, $label, $values[$k], 'maxlength="200"') ?>
+        <?php text_field('booking_max', 'Booking: most guests per request', $values['booking_max'], 'type="number" min="1" max="200"') ?>
+    </section>
+
+    <section class="card"><h2>Hours, location, and contact</h2>
         <div class="cols">
-            <?php text_field('hours_title', 'Judul jam buka', $values['hours_title']) ?>
-            <?php text_field('location_title', 'Judul lokasi', $values['location_title']) ?>
+            <?php text_field('hours_title', 'Hours heading', $values['hours_title']) ?>
+            <?php text_field('location_title', 'Location heading', $values['location_title']) ?>
         </div>
         <div class="cols">
-            <div class="field"><label for="hours">Jam buka</label><textarea id="hours" name="hours" rows="3"><?= e($values['hours']) ?></textarea></div>
-            <div class="field"><label for="address">Alamat</label><textarea id="address" name="address" rows="3"><?= e($values['address']) ?></textarea></div>
+            <div class="field"><label for="hours">Opening hours</label><textarea id="hours" name="hours" rows="3"><?= e($values['hours']) ?></textarea></div>
+            <div class="field"><label for="address">Address</label><textarea id="address" name="address" rows="3"><?= e($values['address']) ?></textarea></div>
         </div>
-        <?php text_field('maps_url', 'Link Google Maps', $values['maps_url'], 'type="url" placeholder="https://maps.app.goo.gl/…"') ?>
+        <?php text_field('maps_url', 'Google Maps link', $values['maps_url'], 'type="url" placeholder="https://maps.app.goo.gl/…"') ?>
         <div class="cols">
-            <?php text_field('instagram', 'Username Instagram', $values['instagram'], 'placeholder="tanpa @" autocapitalize="none" spellcheck="false"') ?>
-            <?php text_field('whatsapp', 'Nomor WhatsApp', $values['whatsapp'], 'type="tel" inputmode="tel" placeholder="62812…"') ?>
+            <?php text_field('instagram', 'Instagram username', $values['instagram'], 'placeholder="without @" autocapitalize="none" spellcheck="false"') ?>
+            <?php text_field('whatsapp', 'WhatsApp number', $values['whatsapp'], 'type="tel" inputmode="tel" placeholder="62812…"') ?>
         </div>
     </section>
 
     <section class="card"><h2>Loading screen</h2>
-        <?php switch_field('loader', 'Tampilkan animasi pembuka', $values['loader'] === '1', 'Pengunjung bisa melewatinya dengan ketuk atau klik.') ?>
-        <?php photo_field('loader_image', 'Gambar pembuka', $values['loader_image'] ?: null, 'image/png', 'PNG transparan, maksimal 5 MB. Tampil di tengah layar warna utama, lalu meluncur ke pojok. Kosongkan untuk memakai tangan tiga jari.') ?>
-        <?php switch_field('loader_refresh', 'Putar lagi saat halaman di-refresh', $values['loader_refresh'] === '1') ?>
+        <?php switch_field('loader', 'Show the intro animation', $values['loader'] === '1', 'Visitors can tap or click to skip it.') ?>
+        <?php photo_field('loader_image', 'Intro image', $values['loader_image'] ?: null, 'image/png', 'Transparent PNG, up to 5 MB. Shows centred on the main colour, then slides to the corner. Leave empty to use the three-finger hand.') ?>
+        <?php switch_field('loader_refresh', 'Replay when the page is refreshed', $values['loader_refresh'] === '1') ?>
     </section>
 
-    <div class="savebar"><button class="btn">Simpan pengaturan</button></div>
+    <div class="savebar"><button class="btn">Save settings</button></div>
 </form>
 
 <form method="post" class="card">
     <?= csrf_field() ?>
     <h2>Password</h2>
     <div class="cols">
-        <?php text_field('current', 'Password lama', '', 'type="password" required autocomplete="current-password"') ?>
-        <?php text_field('new', 'Password baru (min. 8 karakter)', '', 'type="password" required minlength="8" autocomplete="new-password"') ?>
+        <?php text_field('current', 'Current password', '', 'type="password" required autocomplete="current-password"') ?>
+        <?php text_field('new', 'New password (8+ characters)', '', 'type="password" required minlength="8" autocomplete="new-password"') ?>
     </div>
-    <button class="btn plain" name="action" value="password">Ganti password</button>
+    <button class="btn plain" name="action" value="password">Change password</button>
 </form>
 <?php admin_end();

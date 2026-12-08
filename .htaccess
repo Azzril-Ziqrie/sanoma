@@ -1,3 +1,13 @@
 Options -Indexes
 # Keep the git folder and ignore file private
 RedirectMatch 404 /\.git
+
+# Clean addresses: /menu serves menu.php, and /menu.php redirects to /menu
+RewriteEngine On
+RewriteCond %{THE_REQUEST} ^(GET|HEAD)\s/+([^?\s]*/)?index\.php[?\s]
+RewriteRule ^ /%2 [R=301,L]
+RewriteCond %{THE_REQUEST} ^(GET|HEAD)\s/+([^?\s]+)\.php[?\s]
+RewriteRule ^ /%2 [R=301,L]
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteCond %{REQUEST_FILENAME}.php -f
+RewriteRule ^(.+)$ $1.php [L]

@@ -22,7 +22,11 @@ function base(): string
     return $base;
 }
 
-function url(string $path = ''): string { return base() . $path; }
+/** Page addresses are written without ".php"; .htaccess maps them back to the file. */
+function url(string $path = ''): string
+{
+    return base() . preg_replace(['#(^|/)index\.php(?=$|[?\#])#', '#\.php(?=$|[?\#])#'], ['$1', ''], $path);
+}
 
 function asset(string $path): string
 {
@@ -41,7 +45,7 @@ function db(): PDO
 
     if (!is_writable(dirname(DB_FILE))) {
         http_response_code(500);
-        exit('Folder data/ tidak bisa ditulis oleh server. Lihat README.md bagian "Izin folder".');
+        exit('The server cannot write to data/. See "Folder permissions" in README.md.');
     }
     $new = !is_file(DB_FILE);
     $pdo = new PDO('sqlite:' . DB_FILE, null, null, [
@@ -61,6 +65,14 @@ function db(): PDO
     if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 3) {
         require_once __DIR__ . '/schema.php';
         add_links($pdo);
+    }
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 4) {
+        require_once __DIR__ . '/schema.php';
+        add_sections_in_english($pdo);
+    }
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 5) {
+        require_once __DIR__ . '/schema.php';
+        add_slides($pdo);
     }
     return $pdo;
 }
@@ -84,19 +96,43 @@ const DEFAULTS = [
     'description' => 'Sanōma, coffee & matcha bar.',
     'accent' => 'merah',
     'logo' => '',
-    'cta_label' => 'Lihat menu',
-    'nav_home' => 'Beranda',
+    'cta_label' => 'Book a table',
+    'nav_home' => 'Home',
+    'nav_tentang' => 'About',
     'nav_menu' => 'Menu',
-    'nav_blog' => 'Blogs',
-    'nav_tentang' => 'Tentang',
-    'show_blog' => '1',
+    'nav_booking' => 'Booking',
+    'nav_store' => 'Store',
+    'nav_press' => 'Press',
+    'nav_blog' => 'Journal',
+    'nav_events' => 'Events',
     'show_tentang' => '1',
+    'show_booking' => '1',
+    'show_store' => '1',
+    'show_press' => '1',
+    'show_blog' => '1',
+    'show_events' => '1',
     'about_title' => '',
-    'hours_title' => 'Jam buka',
-    'location_title' => 'Lokasi',
+    'slide_seconds' => '5',
+    'lock' => '0',
+    'lock_title' => 'Under maintenance',
+    'lock_message' => 'We are getting things ready. Please check back soon.',
+    'lock_photo' => '',
+    'text_booking_intro' => 'Request a table. It is booked once we confirm by phone or WhatsApp.',
+    'text_booking_button' => 'Request table',
+    'text_booking_done' => 'We will contact you to confirm.',
+    'booking_max' => '20',
+    'text_store_intro' => 'Order on WhatsApp. We confirm stock, payment, and delivery there.',
+    'text_store_button' => 'Order',
+    'text_store_empty' => 'Merch is on the way.',
+    'text_press_empty' => 'No press coverage yet.',
+    'text_blog_empty' => 'The first story is coming soon.',
+    'text_events_empty' => 'No upcoming events. Check back soon.',
+    'text_menu_empty' => 'The menu is coming soon.',
+    'hours_title' => 'Opening hours',
+    'location_title' => 'Location',
     'loader' => '1',
     'loader_image' => '',
-    'links_title' => 'Mampir, yuk.',
+    'links_title' => 'Come say hi.',
     'links_photo' => '',
     'loader_refresh' => '1',
 ];
@@ -131,11 +167,10 @@ function ordered_categories(array $names): array
 
 function rupiah(int $n): string { return 'Rp ' . number_format($n, 0, ',', '.'); }
 
-function tanggal(string $date): string
+function format_date(string $date): string
 {
-    $bulan = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
     $t = strtotime($date) ?: time();
-    return date('j', $t) . ' ' . $bulan[(int) date('n', $t) - 1] . ' ' . date('Y', $t);
+    return date('j M Y', $t);
 }
 
 /** Only allow http(s) links coming from the dashboard. */
@@ -177,7 +212,7 @@ function csrf_check(): void
 {
     if (!hash_equals(csrf_token(), (string) ($_POST['csrf'] ?? ''))) {
         http_response_code(400);
-        exit('Sesi formulir kedaluwarsa (atau file terlalu besar). Kembali, muat ulang halaman, lalu coba lagi.');
+        exit('The form session expired (or the file is too large). Go back, reload the page, and try again.');
     }
 }
 
@@ -222,17 +257,17 @@ function upload_image(string $field, int $maxSide = 2000): ?string
 {
     $f = $_FILES[$field] ?? null;
     if (!$f || $f['error'] === UPLOAD_ERR_NO_FILE) return null;
-    if ($f['error'] !== UPLOAD_ERR_OK) throw new RuntimeException('Upload gagal. Pastikan ukuran foto di bawah ' . ini_get('upload_max_filesize') . '.');
-    if ($f['size'] > 10 * 1024 * 1024) throw new RuntimeException('Ukuran foto maksimal 10 MB.');
+    if ($f['error'] !== UPLOAD_ERR_OK) throw new RuntimeException('Upload failed. Keep the photo under ' . ini_get('upload_max_filesize') . '.');
+    if ($f['size'] > 10 * 1024 * 1024) throw new RuntimeException('Photos can be up to 10 MB.');
 
     $info = @getimagesize($f['tmp_name']);
     $types = [IMAGETYPE_JPEG => 'imagecreatefromjpeg', IMAGETYPE_PNG => 'imagecreatefrompng', IMAGETYPE_WEBP => 'imagecreatefromwebp'];
-    if (!$info || !isset($types[$info[2]])) throw new RuntimeException('Format foto harus JPG, PNG, atau WEBP.');
-    if ($info[0] * $info[1] > 40_000_000) throw new RuntimeException('Resolusi foto terlalu besar (maksimal 40 megapiksel).');
+    if (!$info || !isset($types[$info[2]])) throw new RuntimeException('Use a JPG, PNG, or WEBP photo.');
+    if ($info[0] * $info[1] > 40_000_000) throw new RuntimeException('The photo is too large (40 megapixels maximum).');
 
     ini_set('memory_limit', '512M');
     $im = @$types[$info[2]]($f['tmp_name']);
-    if (!$im) throw new RuntimeException('Foto tidak bisa dibaca.');
+    if (!$im) throw new RuntimeException('The photo could not be read.');
     imagepalettetotruecolor($im);
 
     // Phone photos store rotation in EXIF.
@@ -249,9 +284,9 @@ function upload_image(string $field, int $maxSide = 2000): ?string
     imagefill($out, 0, 0, imagecolorallocate($out, 0xED, 0xE9, 0xE2));
     imagecopyresampled($out, $im, 0, 0, 0, 0, imagesx($out), imagesy($out), $w, $h);
 
-    if (!is_writable(UPLOAD_DIR)) throw new RuntimeException('Folder uploads/ tidak bisa ditulis oleh server.');
+    if (!is_writable(UPLOAD_DIR)) throw new RuntimeException('The server cannot write to uploads/.');
     $name = bin2hex(random_bytes(12)) . '.jpg';
-    if (!imagejpeg($out, UPLOAD_DIR . '/' . $name, 85)) throw new RuntimeException('Foto gagal disimpan.');
+    if (!imagejpeg($out, UPLOAD_DIR . '/' . $name, 85)) throw new RuntimeException('The photo could not be saved.');
     @chmod(UPLOAD_DIR . '/' . $name, 0644);
     return $name;
 }
@@ -261,11 +296,11 @@ function upload_logo(string $field): ?string
 {
     $f = $_FILES[$field] ?? null;
     if (!$f || $f['error'] === UPLOAD_ERR_NO_FILE) return null;
-    if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 5 * 1024 * 1024) throw new RuntimeException('Upload logo gagal. Pilih file PNG di bawah 5 MB.');
+    if ($f['error'] !== UPLOAD_ERR_OK || $f['size'] > 5 * 1024 * 1024) throw new RuntimeException('Logo upload failed. Choose a PNG under 5 MB.');
     $info = @getimagesize($f['tmp_name']);
-    if (!$info || $info[2] !== IMAGETYPE_PNG || $info[0] * $info[1] > 16_000_000) throw new RuntimeException('Logo harus berupa PNG transparan, maksimal 16 megapiksel.');
+    if (!$info || $info[2] !== IMAGETYPE_PNG || $info[0] * $info[1] > 16_000_000) throw new RuntimeException('The logo must be a transparent PNG, 16 megapixels maximum.');
     $im = @imagecreatefrompng($f['tmp_name']);
-    if (!$im) throw new RuntimeException('Logo tidak bisa dibaca.');
+    if (!$im) throw new RuntimeException('The logo could not be read.');
     imagepalettetotruecolor($im);
     $w = imagesx($im);
     $h = imagesy($im);
@@ -274,9 +309,9 @@ function upload_logo(string $field): ?string
     imagealphablending($out, false);
     imagesavealpha($out, true);
     imagecopyresampled($out, $im, 0, 0, 0, 0, imagesx($out), imagesy($out), $w, $h);
-    if (!is_writable(UPLOAD_DIR)) throw new RuntimeException('Folder uploads/ tidak bisa ditulis oleh server.');
+    if (!is_writable(UPLOAD_DIR)) throw new RuntimeException('The server cannot write to uploads/.');
     $name = bin2hex(random_bytes(12)) . '.png';
-    if (!imagepng($out, UPLOAD_DIR . '/' . $name, 9)) throw new RuntimeException('Logo gagal disimpan.');
+    if (!imagepng($out, UPLOAD_DIR . '/' . $name, 9)) throw new RuntimeException('The logo could not be saved.');
     @chmod(UPLOAD_DIR . '/' . $name, 0644);
     return $name;
 }
@@ -321,4 +356,11 @@ function qa_list(string $json): array
 {
     $list = json_decode($json, true);
     return is_array($list) ? $list : [];
+}
+
+/* ---------- site lock ---------- */
+// Visitors see the maintenance screen; the dashboard and a logged in admin are not affected.
+if (PHP_SAPI !== 'cli' && basename(dirname((string) $_SERVER['SCRIPT_FILENAME'])) !== 'admin' && !logged_in() && setting('lock') === '1') {
+    require __DIR__ . '/maintenance.php';
+    exit;
 }

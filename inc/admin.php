@@ -3,13 +3,13 @@ declare(strict_types=1);
 
 function admin_start(string $title, string $active = '', bool $bare = false): void
 {
-    $nav = ['index' => 'Ringkasan', 'menu' => 'Menu', 'blog' => 'Blogs', 'links' => 'Link bio', 'pengaturan' => 'Pengaturan'];
+    $nav = ['index' => 'Overview', 'content.php?type=slides' => 'Slides', 'menu' => 'Menu', 'bookings' => 'Bookings', 'content.php?type=products' => 'Store', 'content.php?type=press' => 'Press', 'blog' => 'Journal', 'content.php?type=events' => 'Events', 'links' => 'Bio links', 'pengaturan' => 'Settings'];
     $flash = flash();
     header('Cache-Control: no-store');
     header('X-Frame-Options: DENY');
     ?>
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -23,21 +23,22 @@ function admin_start(string $title, string $active = '', bool $bare = false): vo
 <body class="<?= $bare ? 'bare' : '' ?>">
 <?php if (!$bare): ?>
 <aside>
-    <a class="logo" href="<?= url('admin/index.php') ?>" aria-label="Dashboard Sanōma"></a>
+    <a class="logo" href="<?= url('admin/index.php') ?>" aria-label="Sanōma dashboard"></a>
     <nav>
         <?php foreach ($nav as $key => $label): ?>
-            <a href="<?= url("admin/$key.php") ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>><?= $label ?></a>
+            <a href="<?= url('admin/' . (str_contains($key, '.php') ? $key : "$key.php")) ?>"<?= $active === $key ? ' aria-current="page"' : '' ?>><?= $label ?></a>
         <?php endforeach ?>
     </nav>
     <div class="foot">
-        <a href="<?= url() ?>" target="_blank">Lihat website ↗</a>
-        <form method="post" action="<?= url('admin/logout.php') ?>"><?= csrf_field() ?><button class="link">Keluar</button></form>
+        <a href="<?= url() ?>" target="_blank">View website ↗</a>
+        <form method="post" action="<?= url('admin/logout.php') ?>"><?= csrf_field() ?><button class="link">Log out</button></form>
     </div>
 </aside>
 <?php endif ?>
 <main id="main">
     <?php if ($bare): ?><div class="logo"></div><?php endif ?>
     <h1><?= e($title) ?></h1>
+    <?php if (!$bare && setting('lock') === '1'): ?><p class="flash err">The website is locked. <a href="<?= url('admin/pengaturan.php#lock') ?>">Change site lock</a></p><?php endif ?>
     <?php if ($flash): ?><p class="flash <?= e($flash[0]) ?>" role="status"><?= e($flash[1]) ?></p><?php endif ?>
 <?php
 }
@@ -48,10 +49,10 @@ function admin_end(): void
 </main>
 <dialog id="confirm" aria-labelledby="confirm-title">
     <h2 id="confirm-title"></h2>
-    <p>Tindakan ini tidak bisa dibatalkan.</p>
+    <p>This can't be undone.</p>
     <form method="dialog">
-        <button class="btn plain" value="no" autofocus>Batal</button>
-        <button class="btn destructive" value="yes">Hapus</button>
+        <button class="btn plain" value="no" autofocus>Cancel</button>
+        <button class="btn destructive" value="yes">Delete</button>
     </form>
 </dialog>
 <script src="<?= asset('assets/js/admin.js') ?>"></script>
@@ -83,16 +84,16 @@ function text_field(string $name, string $label, string $value, string $extra = 
 }
 
 /** File input with preview of the current photo and an option to remove it. */
-function photo_field(string $field, string $label, ?string $current, string $accept = 'image/jpeg,image/png,image/webp', string $hint = 'JPG, PNG, atau WEBP. Maksimal 10 MB.'): void
+function photo_field(string $field, string $label, ?string $current, string $accept = 'image/jpeg,image/png,image/webp', string $hint = 'JPG, PNG, or WEBP. Up to 10 MB.'): void
 {
     ?>
     <div class="field">
         <label for="<?= $field ?>"><?= e($label) ?></label>
         <?php if ($current): ?>
-            <img class="preview" src="<?= e(photo_url($current)) ?>" alt="Foto saat ini">
-            <label class="check"><input type="checkbox" name="remove_<?= $field ?>" value="1"> Hapus foto ini</label>
+            <img class="preview" src="<?= e(photo_url($current)) ?>" alt="Current photo">
+            <label class="check"><input type="checkbox" name="remove_<?= $field ?>" value="1"> Remove this photo</label>
         <?php endif ?>
-        <img class="preview" data-preview-for="<?= $field ?>" alt="Pratinjau foto baru" hidden>
+        <img class="preview" data-preview-for="<?= $field ?>" alt="New photo preview" hidden>
         <input type="file" id="<?= $field ?>" name="<?= $field ?>" accept="<?= $accept ?>">
         <small><?= e($hint) ?></small>
     </div>

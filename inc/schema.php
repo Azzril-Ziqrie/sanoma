@@ -105,3 +105,54 @@ function add_links(PDO $pdo): void
     $pdo->exec('PRAGMA user_version = 3');
     $pdo->exec('COMMIT');
 }
+
+/** Version 4 adds booking, store, press and events, and translates untouched starter content to English. */
+function add_sections_in_english(PDO $pdo): void
+{
+    $pdo->exec('BEGIN IMMEDIATE');
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() >= 4) {
+        $pdo->exec('COMMIT');
+        return;
+    }
+    $pdo->exec('
+        CREATE TABLE IF NOT EXISTS bookings (id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL, date TEXT NOT NULL,
+            time TEXT NOT NULL, guests INTEGER NOT NULL, notes TEXT NOT NULL DEFAULT "", confirmed INTEGER NOT NULL DEFAULT 0, created TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS products (id INTEGER PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT "",
+            price INTEGER NOT NULL DEFAULT 0, photo TEXT, active INTEGER NOT NULL DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS press (id INTEGER PRIMARY KEY, title TEXT NOT NULL, outlet TEXT NOT NULL DEFAULT "",
+            url TEXT NOT NULL DEFAULT "", date TEXT NOT NULL, photo TEXT, active INTEGER NOT NULL DEFAULT 1);
+        CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY, title TEXT NOT NULL, description TEXT NOT NULL DEFAULT "",
+            date TEXT NOT NULL, time TEXT NOT NULL DEFAULT "", photo TEXT, active INTEGER NOT NULL DEFAULT 1);
+    ');
+    // Only rows that still hold the original Indonesian starter text are changed.
+    $swap = function (string $table, string $column, string $old, string $new) use ($pdo): void {
+        $pdo->prepare("UPDATE $table SET $column = ? WHERE $column = ?")->execute([$new, $old]);
+    };
+    $swap('settings', 'value', "Setiap hari\n08.00 – 22.00", "Every day\n08:00 – 22:00");
+    $swap('settings', 'value', "Alamat toko\n(isi lewat dashboard)", "Shop address\n(add it in the dashboard)");
+    $swap('settings', 'value', "Sanōma adalah bar kopi dan matcha.\n\nCeritakan kisah toko kamu di sini — teks ini bisa diubah lewat dashboard, menu Pengaturan.", "Sanōma is a coffee and matcha bar.\n\nTell your story here. You can edit this text in the dashboard, under Settings.");
+    $swap('menu_items', 'name', 'Es Kopi Susu Sanōma', 'Sanōma Iced Milk Coffee');
+    foreach ([
+        'Contoh menu — ganti lewat dashboard.' => 'Sample item. Replace it in the dashboard.',
+        'Espresso, susu segar, gula aren.' => 'Espresso, fresh milk, palm sugar.',
+        'Panas atau dingin.' => 'Hot or iced.',
+        'Matcha dan susu segar.' => 'Matcha and fresh milk.',
+        'Matcha tipis yang diaduk dengan chasen.' => 'Thin matcha, whisked with a chasen.',
+        'Contoh menu pendamping.' => 'Sample pastry.',
+    ] as $old => $new) $swap('menu_items', 'description', $old, $new);
+    $swap('links', 'subtitle', 'Kenalan dengan Sanōma', 'Get to know Sanōma');
+    $swap('links', 'subtitle', 'Kopi, matcha, dan pastry', 'Coffee, matcha, and pastry');
+    $pdo->prepare("UPDATE posts SET slug = 'sample-post', title = ?, intro = ?, body = ? WHERE slug = 'contoh-blog' AND title = ?")
+        ->execute(['Sample journal post', 'This shows how a post looks. Edit or delete it in the dashboard.',
+            "Write your post here. Leave a blank line to start a new paragraph.\n\n## Sample subheading\n\nA line starting with ## becomes a subheading.", 'Contoh tulisan blog']);
+    $pdo->exec('PRAGMA user_version = 4');
+    $pdo->exec('COMMIT');
+}
+
+/** Version 5 adds the home page slideshow. */
+function add_slides(PDO $pdo): void
+{
+    $pdo->exec('CREATE TABLE IF NOT EXISTS slides (id INTEGER PRIMARY KEY, title TEXT NOT NULL DEFAULT "", url TEXT NOT NULL DEFAULT "",
+        photo TEXT, sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1)');
+    $pdo->exec('PRAGMA user_version = 5');
+}

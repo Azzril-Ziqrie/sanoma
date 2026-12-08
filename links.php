@@ -26,12 +26,12 @@ function bio_text(array $link): string
 }
 ?>
 <!doctype html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<title><?= e("Link — $site") ?></title>
+<title><?= e("Links — $site") ?></title>
 <meta name="description" content="<?= e(setting('description')) ?>">
 <link rel="icon" href="<?= asset('assets/img/favicon.png') ?>">
 <link rel="stylesheet" href="<?= asset('assets/css/site.css') ?>">

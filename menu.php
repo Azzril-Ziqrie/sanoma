@@ -15,11 +15,11 @@ page_start(setting('nav_menu'), 'menu');
 ?>
 <div class="content">
     <h1 class="sr"><?= e(setting('nav_menu')) ?></h1>
-    <?php if (!$groups): ?><p>Menu segera hadir.</p><?php endif ?>
+    <?php if (!$groups): ?><p><?= e(setting('text_menu_empty')) ?></p><?php endif ?>
 
     <?php if (count($groups) > 1): ?>
-    <div class="filters" role="group" aria-label="Filter kategori" hidden>
-        <button type="button" data-filter="" aria-pressed="true">Semua</button>
+    <div class="filters" role="group" aria-label="Filter by category" hidden>
+        <button type="button" data-filter="" aria-pressed="true">All</button>
         <?php foreach (array_keys($groups) as $cat): ?>
             <button type="button" data-filter="<?= e((string) $cat) ?>" aria-pressed="false"><?= e((string) $cat) ?></button>
         <?php endforeach ?>
@@ -37,8 +37,8 @@ page_start(setting('nav_menu'), 'menu');
                         <span class="row">
                             <span class="title">
                                 <h3><?= e($item['name']) ?></h3>
-                                <?php if (!$item['available']): ?><span class="tag">Habis</span>
-                                <?php elseif ($item['featured']): ?><span class="tag">Favorit</span><?php endif ?>
+                                <?php if (!$item['available']): ?><span class="tag">Sold out</span>
+                                <?php elseif ($item['featured']): ?><span class="tag">Favourite</span><?php endif ?>
                             </span>
                             <span class="price"><?= rupiah((int) $item['price']) ?></span>
                         </span>
@@ -47,7 +47,7 @@ page_start(setting('nav_menu'), 'menu');
                     <?php if ($item['photo']): ?>
                         <div class="thumb"><img src="<?= e(photo_url($item['photo'])) ?>" alt="<?= e($item['name']) ?>" loading="lazy"></div>
                     <?php else: ?>
-                        <figure class="nophoto"><div class="thumb"><span class="mark mark-submark"></span></div><figcaption>Foto belum tersedia.</figcaption></figure>
+                        <figure class="nophoto"><div class="thumb"><span class="mark mark-submark"></span></div><figcaption>No photo yet.</figcaption></figure>
                     <?php endif ?>
                 </details>
             </li>
