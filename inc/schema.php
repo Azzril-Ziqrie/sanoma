@@ -156,3 +156,25 @@ function add_slides(PDO $pdo): void
         photo TEXT, sort INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1)');
     $pdo->exec('PRAGMA user_version = 5');
 }
+
+/**
+ * Version 6: uploads/ is not in git, so a new server gets the photos in assets/img/slides as its first slides.
+ * A site that already has slides is left alone.
+ */
+function add_starter_slides(PDO $pdo): void
+{
+    // Try again on a later request if the photos cannot be copied yet.
+    if (!is_writable(UPLOAD_DIR)) return;
+    $pdo->exec('BEGIN IMMEDIATE');
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 6) {
+        if (!$pdo->query('SELECT COUNT(*) FROM slides')->fetchColumn()) {
+            $add = $pdo->prepare('INSERT INTO slides (photo, sort) VALUES (?, ?)');
+            // Order of the slideshow.
+            foreach (['479e1a14ddbcad36a6269376.jpg', '62510e11145d7ee4ea27ff0d.jpg', '09773421ac8a9dd1af4e0c60.jpg'] as $n => $name) {
+                if (copy(ROOT . "/assets/img/slides/$name", UPLOAD_DIR . "/$name")) $add->execute([$name, $n + 1]);
+            }
+        }
+        $pdo->exec('PRAGMA user_version = 6');
+    }
+    $pdo->exec('COMMIT');
+}

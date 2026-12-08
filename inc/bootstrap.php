@@ -74,6 +74,10 @@ function db(): PDO
         require_once __DIR__ . '/schema.php';
         add_slides($pdo);
     }
+    if ((int) $pdo->query('PRAGMA user_version')->fetchColumn() < 6) {
+        require_once __DIR__ . '/schema.php';
+        add_starter_slides($pdo);
+    }
     return $pdo;
 }
 
