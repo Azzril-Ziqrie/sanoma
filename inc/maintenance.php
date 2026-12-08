@@ -23,6 +23,14 @@ $photo = setting('lock_photo');
         <?php else: ?><span class="mark mark-submark lock-logo" role="img" aria-label="<?= e(setting('site_name')) ?>"></span><?php endif ?>
         <h1><?= e(setting('lock_title')) ?></h1>
         <p><?= nl2br(e(setting('lock_message'))) ?></p>
+        <?php if (setting('lock_password') !== ''): ?>
+        <form class="lock-form" method="post">
+            <?= csrf_field() ?>
+            <input type="password" name="lock_password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+            <button class="button">Enter</button>
+            <?php if ($wrong): ?><p role="alert">Wrong password. Try again.</p><?php endif ?>
+        </form>
+        <?php endif ?>
         <?php
         require_once __DIR__ . '/layout.php';
         foreach (social_links() as $label => $href): ?><a class="button" href="<?= e($href) ?>" target="_blank" rel="noopener"><?= $label ?></a> <?php endforeach ?>

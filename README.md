@@ -17,7 +17,7 @@ The Store takes orders through WhatsApp (set the number under Settings); there i
 
 ## Site lock
 
-Dashboard → Settings → Site lock. Visitors get a maintenance page (HTTP 503); a logged in admin sees the real site.
+Dashboard → Settings → Site lock. Visitors get a maintenance page (HTTP 503); a logged in admin sees the real site. Set a visitor password there to let people with the password in.
 
 ## Folder permissions
 

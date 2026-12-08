@@ -117,6 +117,7 @@ const DEFAULTS = [
     'lock_title' => 'Under maintenance',
     'lock_message' => 'We are getting things ready. Please check back soon.',
     'lock_photo' => '',
+    'lock_password' => '',
     'text_booking_intro' => 'Request a table. It is booked once we confirm by phone or WhatsApp.',
     'text_booking_button' => 'Request table',
     'text_booking_done' => 'We will contact you to confirm.',
@@ -360,7 +361,24 @@ function qa_list(string $json): array
 
 /* ---------- site lock ---------- */
 // Visitors see the maintenance screen; the dashboard and a logged in admin are not affected.
+// With a lock password set, visitors who type it get in. Changing the password locks them out again.
 if (PHP_SAPI !== 'cli' && basename(dirname((string) $_SERVER['SCRIPT_FILENAME'])) !== 'admin' && !logged_in() && setting('lock') === '1') {
+    $hash = setting('lock_password');
+    if ($hash !== '' && hash_equals($hash, (string) ($_SESSION['unlocked'] ?? ''))) return;
+    $wrong = false;
+    if ($hash !== '' && is_post() && isset($_POST['lock_password'])) {
+        csrf_check();
+        if (password_verify(post('lock_password'), $hash)) {
+            session_regenerate_id(true);
+            $_SESSION['unlocked'] = $hash;
+            // Back to the page that was asked for; "//host" would leave the site.
+            $to = (string) $_SERVER['REQUEST_URI'];
+            header('Location: ' . (preg_match('#^/(?![/\\\\])#', $to) ? $to : base()), true, 303);
+            exit;
+        }
+        sleep(2); // slows down guessing
+        $wrong = true;
+    }
     require __DIR__ . '/maintenance.php';
     exit;
 }

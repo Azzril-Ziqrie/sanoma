@@ -274,4 +274,7 @@ body.bio { padding-bottom: env(safe-area-inset-bottom); }
 .lock::before { content: ""; position: fixed; inset: 0; z-index: -1; background: rgb(0 0 0 / .62); }
 .lock > div { display: grid; justify-items: center; gap: 1.25rem; max-width: 32rem; }
 .lock-logo { width: 9rem; }
+.lock-form { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+.lock-form input { font: inherit; min-height: 48px; padding: .5rem 1rem; border: 2px solid currentColor; background: transparent; color: inherit; }
+.lock-form p { flex-basis: 100%; }
 .lock h1 { font-size: clamp(1.75rem, 6vw, 2.75rem); line-height: 1.15; text-transform: uppercase; letter-spacing: -.04em; }

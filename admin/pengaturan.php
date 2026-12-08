@@ -46,6 +46,10 @@ if (is_post()) {
         if (!$error && $values['maps_url'] !== '' && !safe_link($values['maps_url'])) {
             $error = 'The Google Maps link must start with http:// or https://';
         }
+        $lockPassword = post('lock_password');
+        if (!$error && $lockPassword !== '' && strlen($lockPassword) < 6) {
+            $error = 'Use at least 6 characters for the visitor password.';
+        }
         if (!$error) {
             $new = [];
             try {
@@ -58,6 +62,8 @@ if (is_post()) {
                     $old[] = $remove;
                 }
                 foreach ($values as $k => $v) save_setting($k, $v);
+                if (!empty($_POST['lock_password_remove'])) save_setting('lock_password', '');
+                elseif ($lockPassword !== '') save_setting('lock_password', password_hash($lockPassword, PASSWORD_DEFAULT));
                 array_map('delete_upload', $old);
                 flash('Settings saved.');
                 redirect('admin/pengaturan.php');
@@ -79,6 +85,8 @@ show_error($error);
 
     <section class="card" id="lock"><h2>Site lock</h2>
         <?php switch_field('lock', 'Lock the website', $values['lock'] === '1', 'Visitors see the maintenance screen. You still see the site while logged in.') ?>
+        <?php text_field('lock_password', setting('lock_password') === '' ? 'Visitor password (optional)' : 'New visitor password (leave empty to keep the current one)', '', 'type="password" minlength="6" autocomplete="new-password"') ?>
+        <?php if (setting('lock_password') !== '') switch_field('lock_password_remove', 'Remove the visitor password', false) ?>
         <?php text_field('lock_title', 'Heading', $values['lock_title'], 'maxlength="60"') ?>
         <?php text_field('lock_message', 'Message', $values['lock_message'], 'maxlength="200"') ?>
         <?php photo_field('lock_photo', 'Background photo', $values['lock_photo'] ?: null) ?>
