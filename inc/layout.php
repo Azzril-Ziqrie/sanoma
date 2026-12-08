@@ -26,7 +26,7 @@ function logo_mark(): string
 {
     $logo = setting('logo');
     if ($logo) return '<img src="' . e(photo_url($logo)) . '" alt="' . e(setting('site_name')) . '">';
-    return '<span class="mark mark-submark" role="img" aria-label="' . e(setting('site_name')) . '"></span>';
+    return '<span class="mark mark-wordmark" role="img" aria-label="' . e(setting('site_name')) . '"></span>';
 }
 
 /** @param string $theme 'photo' (full-bleed, light text) or 'paper' (content page) */
@@ -70,7 +70,7 @@ function page_start(string $title, string $active = '', string $theme = 'paper',
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="side">
-    <a class="logo" href="<?= url() ?>"><?php if ($theme === 'photo'): // home uses the wordmark ?><span class="mark mark-wordmark" role="img" aria-label="<?= e($site) ?>"></span><?php else: ?><?= logo_mark() ?><?php endif ?></a>
+    <a class="logo" href="<?= url() ?>"><?= logo_mark() ?></a>
 
     <nav class="nav" aria-label="Main">
         <?php foreach ($pages as $key => $href): ?>
