@@ -1,31 +1,4 @@
 (() => {
-    const book = document.querySelector('.book');
-    const turn = document.querySelector('.turn');
-    if (!book) return;
-    const [prev, next] = turn.querySelectorAll('button');
-    const update = () => {
-        prev.disabled = book.scrollLeft < 5;
-        next.disabled = book.scrollLeft + book.clientWidth > book.scrollWidth - 5;
-    };
-    turn.hidden = false;
-    turn.addEventListener('click', (ev) => {
-        const btn = ev.target.closest('button');
-        if (btn) book.scrollBy({ left: btn.dataset.turn * book.clientWidth });
-    });
-    // Category links turn the book without scrolling the page sideways or adding history.
-    document.querySelector('.marks').addEventListener('click', (ev) => {
-        const link = ev.target.closest('a');
-        if (!link) return;
-        ev.preventDefault();
-        const leaf = document.querySelector(link.getAttribute('href'));
-        book.scrollBy({ left: leaf.getBoundingClientRect().left - book.getBoundingClientRect().left - book.clientLeft });
-    });
-    book.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    update();
-})();
-
-(() => {
     const box = document.querySelector('.slides');
     const controls = box?.querySelector('.controls');
     if (!controls) return;

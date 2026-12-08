@@ -81,36 +81,34 @@ a.u, .article p a:not(.button) { text-decoration: underline; text-underline-offs
 .thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s ease; }
 .thumb .mark { width: 55%; }
 
-/* ---------- menu book: paper stays cream in both appearances ---------- */
-.menubook { max-width: 60rem; }
-.marks { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
-.marks a, .turn button { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1.125rem; border: 1px solid var(--muted); border-radius: 999px; font: 700 .8125rem "Roboto Mono", ui-monospace, monospace; text-transform: uppercase; background: none; color: inherit; cursor: pointer; }
-.turn { display: flex; justify-content: space-between; margin-top: 1rem; }
-.turn button:disabled { opacity: .35; cursor: default; }
-.book { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; background: #f6efdc; color: #171716; border: .625rem solid var(--brand); border-radius: var(--radius); box-shadow: 0 18px 40px rgb(0 0 0 / .22); }
-.book::-webkit-scrollbar { display: none; }
-.leaf { position: relative; flex: 0 0 100%; min-width: 0; min-height: 34rem; scroll-snap-align: start; padding: 2.25rem 1.75rem 3.5rem; background: linear-gradient(90deg, rgb(0 0 0 / .09), transparent 2.5rem); }
-.leaf h2 { font-size: 1.5rem; text-transform: uppercase; letter-spacing: -.03em; text-align: center; color: var(--brand); padding-bottom: .75rem; margin-bottom: .5rem; border-bottom: 3px double currentColor; }
-.leaf ul { list-style: none; }
-.dish { display: flex; gap: .875rem; padding: .875rem 0; }
-.dish > img { width: 72px; height: 72px; flex: none; object-fit: cover; border-radius: 8px; }
+/* ---------- menu: split photo panels, then a quiet list ---------- */
+html:has(.menu) { scroll-behavior: smooth; }
+.content.menu { padding: 0 0 4rem; }
+.menu-empty { padding: 3.5rem 1.5rem; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1px; min-height: 100vh; min-height: 100svh; }
+.panel { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-height: 22rem; padding: 2rem 1rem 3.5rem; text-align: center; color: #fff; background: var(--brand); }
+.panel img { position: absolute; z-index: -2; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .8s ease; }
+.panel::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(rgb(0 0 0 / .2), rgb(0 0 0 / .3) 55%, rgb(0 0 0 / .75)); }
+.panel:hover img, .panel:focus-visible img { transform: scale(1.04); }
+.panel:focus-visible { outline-offset: -6px; }
+.panel-button { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: min(13.75rem, 75%); padding: .875rem 0; background: rgb(255 255 255 / .86); color: #171716; font-size: .75rem; font-weight: 500; text-transform: uppercase; letter-spacing: .1em; }
+.panel:hover .panel-button { background: #fff; }
+.panel-name { font-size: 1.125rem; font-weight: 500; text-transform: uppercase; letter-spacing: .3em; margin-right: -.3em; }
+.panel-count { font-size: .75rem; margin-top: .75rem; }
+.course { max-width: 38rem; margin: 0 auto; padding: 5rem 1.5rem 0; }
+.course h2 { font-size: 1.125rem; font-weight: 500; text-align: center; text-transform: uppercase; letter-spacing: .3em; margin-bottom: 2rem; }
+.course ul { list-style: none; }
+.dish { display: flex; gap: 1rem; padding: 1.25rem 0; border-top: 1px solid var(--line); }
+.dish > img { width: 80px; height: 80px; flex: none; object-fit: cover; }
 .dish > div { flex: 1; min-width: 0; }
-.line { display: flex; align-items: baseline; gap: .5rem; }
-.dish h3 { font-size: 1rem; line-height: 1.35; min-width: 0; }
-.dots { flex: 1; min-width: 1rem; border-bottom: 2px dotted rgb(23 23 22 / .35); }
-.price { font-size: .9375rem; font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.desc { font-size: .8125rem; color: #5c5851; margin-top: .25rem; }
-.tag { display: inline-block; margin-top: .375rem; background: var(--brand); color: var(--beige); font-size: .6875rem; font-weight: 700; text-transform: uppercase; padding: .125rem .5rem; border-radius: 999px; }
+.line { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.dish h3 { font-size: 1rem; font-weight: 500; line-height: 1.4; min-width: 0; }
+.price { font-size: .875rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.desc { font-size: .8125rem; color: var(--muted); margin-top: .375rem; }
+.tag { display: inline-block; margin-top: .5rem; border: 1px solid var(--muted); font-size: .6875rem; text-transform: uppercase; letter-spacing: .1em; padding: .125rem .5rem; }
 .soldout h3 { text-decoration: line-through; }
-.soldout h3, .soldout .price { color: #5c5851; }
+.soldout h3, .soldout .price { color: var(--muted); }
 .soldout img { filter: grayscale(1); }
-.folio { position: absolute; bottom: 1rem; left: 0; right: 0; text-align: center; font-size: .75rem; color: #5c5851; }
-.leaf-cover, .leaf-back { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 1.25rem; }
-.leaf-cover { background: var(--brand); color: var(--beige); }
-.leaf-cover .mark { width: min(11rem, 55%); }
-.cover-title { font-size: 2.5rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em; }
-.leaf-back h2 { border: 0; margin: 0; padding: 0; font-size: 1rem; }
-@media (min-width: 1100px) { .leaf { flex-basis: 50%; } }
 
 .masonry { columns: 3 14rem; column-gap: 1.75rem; }
 .story { break-inside: avoid; margin-bottom: 2.25rem; }
@@ -169,7 +167,9 @@ blockquote { font-size: clamp(1.375rem, 2.6vw, 1.875rem); line-height: 1.35; fon
     .hero:not(.hero-brand)::after { background: rgb(0 0 0 / .5); }
     .hero-brand .mark { width: 62vw; translate: 0 -4vh; animation: none; opacity: .14; }
     .content { margin-left: 0; padding: 1.25rem 1.5rem 3rem; min-height: 0; }
-    .leaf { padding-inline: 1.25rem; }
+    .content.menu { padding: 0 0 3rem; }
+    .panels { grid-template-columns: 1fr; grid-auto-rows: 1fr; min-height: 0; }
+    .panel { min-height: 18rem; padding-bottom: 1.75rem; }
     .masonry { columns: 1; }
     .visit { grid-template-columns: 1fr; }
 }
